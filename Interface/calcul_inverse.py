@@ -7,7 +7,11 @@ Created on Thu May 21 17:36:14 2020
 """
 from calcul_direct import *
 from copy import deepcopy
+import logging
+
 import numpy as np
+
+_logger = logging.getLogger(__name__)
 
 O = [[15.99491461956, 100.0], [16.9991317, 0.03809256493278667], [17.999161, 0.20549936345319125]]
 
@@ -151,7 +155,7 @@ def secondmembre(L,RE,resolution):
                 c=False
             k=k-1
         if c:
-            print("pic",N[j],"non reconnu")
+            _logger.warning("Unrecognized peak in RHS build: %s", N[j])
     return S
 
 def nettoyagespectremesure(L,RE,resolution):
@@ -194,7 +198,7 @@ def nettoyagespectremesure(L,RE,resolution):
 #    Si la distance du pic le plus abondant à la masse la plus proche de la liste L 
 #    est supérieure à la résolution il faut alerter
     if abs(massemax-L[i][0])>resolution:
-        print('suspicion de spectre décalé')
+        _logger.warning("Measured spectrum may be mass-shifted relative to the model")
 #    Dans tous les cas, on calcule le décalage (fut-il petit) qui nous servira 
 #    à valider ou invalider les autres pics du spectre
     decalage=massemax-L[i][0]
@@ -319,7 +323,7 @@ def problemeinverse(AU,listedesOx,MES,resolution,sensibilite):
 #Chaque pic conservé arrive avec sa masse, son intensité, le nombre de pics 
 #du spectre mesuré qu'il a regroupés et l'intensité maximale des pics situés dans 
 #sa "zone d'influence" qu'il a négligés
-    print('partie conservee du spectre =',spectrenettoye)
+    _logger.debug("Retained measured spectrum portion: %s", spectrenettoye)
     #etape 7°,1 On calcule des intensités pour le massif isotopique des oxygènes inconnus
     #print(matrice3)
     #print(secondmembre)
