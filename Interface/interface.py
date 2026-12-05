@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """Tkinter GUI for direct and inverse mass spectrum calculations."""
-import matplotlib.pyplot as plt
 from functools import partial
 
 import tkinter
@@ -15,7 +14,15 @@ import png_management
 import xls_management
 from calcul_direct import calculdirect
 from calcul_inverse import problemeinverse
-from paths import abundances_dir, abundances_file
+from paths import abundances_dir, abundances_file, repo_root
+
+
+class ExportMenus:
+    """File menu items updated after a successful direct calculation."""
+
+    def __init__(self, file_menu, save_as_menu):
+        self.file_menu = file_menu
+        self.save_as_menu = save_as_menu
 
 
 def show_isotope_information():
@@ -26,6 +33,8 @@ def show_isotope_information():
     root.bind("<Escape>", lambda event: root.destroy())
 
     session = {"catalog": None, "content": None, "path": None}
+    table_frame = tkinter.Frame(root)
+    table_frame.grid(row=0, column=0, columnspan=20)
 
     def render_periodic_table(filename=None):
         if filename is None:
@@ -34,6 +43,9 @@ def show_isotope_information():
         session["catalog"] = catalog
         session["content"] = content
         session["path"] = filename
+
+        for widget in table_frame.winfo_children():
+            widget.destroy()
 
         def open_element_editor(abundances, symbol):
             isotopes = abundances[symbol]
@@ -110,7 +122,7 @@ def show_isotope_information():
             for column_index, symbol in enumerate(row):
                 if symbol != "":
                     tkinter.Button(
-                        root,
+                        table_frame,
                         text=symbol,
                         command=partial(open_element_editor, session["content"], symbol),
                         width=2,
@@ -140,6 +152,13 @@ def show_isotope_information():
             filename = session["path"]
         if not filename:
             return
+        default_path = str(abundances_file())
+        if not save_as and filename == default_path:
+            if not messagebox.askyesno(
+                "Overwrite abundances",
+                f"Save changes to the default data file?\n{filename}",
+            ):
+                return
         try:
             Main.save_abundances_bundle(
                 session["catalog"], session["content"], filename
@@ -172,32 +191,8 @@ def display_spectrum_chart(result, raw_formula):
     window = tkinter.Tk()
     window.title("Results Chart")
 
-    fig, ax = plt.subplots()
-    ax.set_title("Direct calculation for " + raw_formula)
-
-    x_values = [row[0] for row in result]
-    heights = [row[1] for row in result]
-    columns = plt.bar(x_values, heights, 0.02, color="blue")
-    plt.xlim(min(x_values) - 1, max(x_values) + 1)
-    plt.ylim(0, 110)
-
-    def autolabel(bars):
-        for bar in bars:
-            label = str(round(bar.get_x(), 2)) + " ; " + str(round(bar.get_height(), 0))
-            if round(bar.get_height(), 0) == 0:
-                label = round(bar.get_x(), 2)
-            ax.annotate(
-                "{}".format(label),
-                xy=(bar.get_x(), bar.get_height()),
-                xytext=(0, 3),
-                textcoords="offset points",
-                ha="center",
-                va="bottom",
-            )
-
-    autolabel(columns)
-
-    canvas = FigureCanvasTkAgg(fig, master=window)
+    figure = png_management.create_direct_spectrum_figure(result, raw_formula)
+    canvas = FigureCanvasTkAgg(figure, master=window)
     canvas.draw()
     toolbar = NavigationToolbar2Tk(canvas, window)
     toolbar.update()
@@ -211,13 +206,29 @@ def display_spectrum_chart(result, raw_formula):
 
 
 def execute_direct_calculation(
-    parent, raw_formula, resolution, sensitivity, sort_index, result_widgets
+    parent,
+    raw_formula,
+    resolution,
+    sensitivity,
+    sort_index,
+    result_widgets,
+    export_menus=None,
 ):
-    molecule = Main.read_formula(raw_formula)
-    sensitivity = float(sensitivity)
-    resolution = float(resolution)
+    if not raw_formula.strip():
+        messagebox.showinfo("Missing argument", "Enter a molecular formula.")
+        return
+    try:
+        molecule = Main.read_formula(raw_formula)
+        sensitivity_value = float(sensitivity)
+        resolution_value = float(resolution)
+    except (ValueError, KeyError) as error:
+        messagebox.showinfo("Incorrect argument", str(error))
+        return
+    if molecule is None:
+        messagebox.showinfo("Missing argument", "Enter a molecular formula.")
+        return
     result = Main.insertion_sort(
-        calculdirect(molecule, resolution, sensitivity), sort_index
+        calculdirect(molecule, resolution_value, sensitivity_value), sort_index
     )
 
     for widget in result_widgets:
@@ -241,20 +252,21 @@ def execute_direct_calculation(
             label.grid(row=row_index + 2, column=column_index + 1)
             result_widgets.append(label)
 
-    menu1.delete(1)
-    item1.delete(0)
-    item1.delete(0)
-    menu1.add_command(
-        label="See Spectrogram",
-        command=lambda: display_spectrum_chart(result, raw_formula),
-    )
-    item1.add_command(
-        label=".xls file", command=lambda: save_spectrum_xls(result)
-    )
-    item1.add_command(
-        label=".png file",
-        command=lambda: save_spectrum_png(result, raw_formula),
-    )
+    if export_menus is not None:
+        export_menus.file_menu.delete(1)
+        export_menus.save_as_menu.delete(0)
+        export_menus.save_as_menu.delete(0)
+        export_menus.file_menu.add_command(
+            label="See Spectrogram",
+            command=lambda: display_spectrum_chart(result, raw_formula),
+        )
+        export_menus.save_as_menu.add_command(
+            label=".xls file", command=lambda: save_spectrum_xls(result)
+        )
+        export_menus.save_as_menu.add_command(
+            label=".png file",
+            command=lambda: save_spectrum_png(result, raw_formula),
+        )
 
 
 def execute_inverse_calculation(
@@ -267,11 +279,25 @@ def execute_inverse_calculation(
     sort_index,
     result_widgets,
 ):
-    molecule = Main.read_formula(raw_formula)
-    sensitivity = float(sensitivity)
-    resolution = float(resolution)
+    if not raw_formula.strip():
+        messagebox.showinfo("Missing argument", "Enter a molecular formula.")
+        return
+    try:
+        molecule = Main.read_formula(raw_formula)
+        sensitivity_value = float(sensitivity)
+        resolution_value = float(resolution)
+    except (ValueError, KeyError) as error:
+        messagebox.showinfo("Incorrect argument", str(error))
+        return
+    if molecule is None:
+        messagebox.showinfo("Missing argument", "Enter a molecular formula.")
+        return
     result, _error_estimate = problemeinverse(
-        molecule, oxygen_spec, measured_spectrum, resolution, sensitivity
+        molecule,
+        oxygen_spec,
+        measured_spectrum,
+        resolution_value,
+        sensitivity_value,
     )
     result = Main.insertion_sort(result, sort_index)
     result = Main.relative_to_total(result)
@@ -298,9 +324,9 @@ def execute_inverse_calculation(
 
 def save_spectrum_xls(spectrum):
     filename = filedialog.asksaveasfilename(
-        initialdir="./../",
+        initialdir=str(repo_root()),
         title="Save as Excel file",
-        filetypes=[("xls files", ".xls"), ("all files", ".*")],
+        filetypes=[("Excel files", ".xlsx"), ("all files", ".*")],
     )
     if filename:
         xls_management.export_xls(spectrum, filename)
@@ -308,7 +334,7 @@ def save_spectrum_xls(spectrum):
 
 def save_spectrum_png(spectrum, raw_formula):
     filename = filedialog.asksaveasfilename(
-        initialdir="./../",
+        initialdir=str(repo_root()),
         title="Save as PNG file",
         filetypes=[("png files", ".png"), ("all files", ".*")],
     )
@@ -316,7 +342,7 @@ def save_spectrum_png(spectrum, raw_formula):
         png_management.export_diag(spectrum, filename, raw_formula)
 
 
-def direct_tab(parent):
+def direct_tab(parent, export_menus=None):
     result_widgets = []
 
     def run_direct_calculation():
@@ -327,6 +353,7 @@ def direct_tab(parent):
             sensitivity_entry.get(),
             sort_var.get(),
             result_widgets,
+            export_menus,
         )
 
     selection = tkinter.LabelFrame(parent, text="Selection", padx=10, pady=10)
@@ -379,7 +406,7 @@ def inverse_tab(parent):
     def import_measured_spectrum():
         spectrum_path_entry.delete(0, END)
         filename = filedialog.askopenfilename(
-            initialdir="./../",
+            initialdir=str(repo_root()),
             title="Select file",
             filetypes=[("txt files", ".txt"), ("all files", ".*")],
         )
@@ -399,7 +426,11 @@ def inverse_tab(parent):
             spectrum = Main.upload_spectrum(path) if path else []
         if not spectrum:
             return
-        oxygen_spec = [int(element) for element in oxygen_spec_entry.get().split(",")]
+        try:
+            oxygen_spec = Main.parse_oxygen_spec(oxygen_spec_entry.get())
+        except ValueError as error:
+            messagebox.showinfo("Incorrect argument", str(error))
+            return
         execute_inverse_calculation(
             parent,
             formula_entry.get(),
@@ -486,16 +517,16 @@ def main():
     root = tkinter.Tk()
     root.title("Mass Spectrometer")
 
-    global menu1, item1
     menu_bar = tkinter.Menu(root)
-    menu1 = tkinter.Menu(menu_bar, tearoff="0")
-    menu_bar.add_cascade(label="File", menu=menu1)
+    file_menu = tkinter.Menu(menu_bar, tearoff="0")
+    menu_bar.add_cascade(label="File", menu=file_menu)
 
-    item1 = tkinter.Menu(menu1, tearoff="0")
-    menu1.add_cascade(label="Save as", menu=item1)
-    menu1.add_command(label="See Spectrogram", state="disabled")
-    item1.add_command(label=".xls file", state="disabled")
-    item1.add_command(label=".png file", state="disabled")
+    save_as_menu = tkinter.Menu(file_menu, tearoff="0")
+    file_menu.add_cascade(label="Save as", menu=save_as_menu)
+    file_menu.add_command(label="See Spectrogram", state="disabled")
+    save_as_menu.add_command(label=".xls file", state="disabled")
+    save_as_menu.add_command(label=".png file", state="disabled")
+    export_menus = ExportMenus(file_menu, save_as_menu)
 
     options_menu = tkinter.Menu(menu_bar, tearoff="0")
     menu_bar.add_cascade(label="Options", menu=options_menu)
@@ -508,7 +539,7 @@ def main():
     tab_control = ttk.Notebook(root)
     tab_direct = ttk.Frame(tab_control)
     tab_inverse = ttk.Frame(tab_control)
-    direct_tab(tab_direct)
+    direct_tab(tab_direct, export_menus)
     inverse_tab(tab_inverse)
     tab_control.add(tab_direct, text="Direct calculation")
     tab_control.add(tab_inverse, text="Inverse calculation")
