@@ -40,7 +40,9 @@ Managed pip dependencies: `matplotlib`, `numpy`, `openpyxl`. `tkinter` and the s
 
 In **Options → Information on Isotopes**, edit an element and click **Validate** to save the current file. Use **File → Save as** in that window for another path.
 
-Standalone executable: `uv sync --group build`, then `uv run python setup.py build` in `Interface/`. Copy the `abondances` folder next to the built binary.
+Standalone executable: `uv sync --group build`, then `cd Interface` and `uv run python setup.py build`. The build bundles the `abondances` data folder via `include_files`.
+
+Set `MASS_SPEC_LOG=DEBUG` to see inverse-calculation diagnostic logs on the console.
 
 For cx_Freeze, run `python setup.py build` inside `Interface/`. A `build/` folder appears there. Copy `abondances/` into the bundle so the default data file is available.
 
