@@ -199,15 +199,21 @@ def upload_spectrum(filename=None):
     try:
         with open(filename, encoding="utf-16") as handle:
             raw_text = handle.read()
-    except OSError:
+    except (OSError, UnicodeError):
         with open(filename, "r", encoding="utf-8") as handle:
             raw_text = handle.read()
 
     rows = raw_text.split("\n")[3:]
 
-    for i, line in enumerate(rows):
+    parsed_rows = []
+    for line in rows:
+        if not line.strip():
+            continue
         cells = [cell for cell in line.split("\t") if cell != ""]
-        rows[i] = [convert_scientific_notation(cell) for cell in cells]
+        if not cells:
+            continue
+        parsed_rows.append([convert_scientific_notation(cell) for cell in cells])
+    rows = parsed_rows
 
     index = 0
     while index < len(rows):

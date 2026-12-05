@@ -1,0 +1,7 @@
+# Sample export header (skipped by upload_spectrum)
+# Column layout: col0 col1 col2 mass intensity
+zoom_region_start
+30.0014	1.400e1		255.1503	2.911e3
+30.0036	1.300e1		255.1582	1.500e1
+30.0212	2.566e1		255.1665	5.996e3
+30.0236	1.500e1		255.1764	3.600e1

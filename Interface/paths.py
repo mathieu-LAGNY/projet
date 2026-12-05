@@ -19,3 +19,7 @@ def default_spectrum_file() -> Path:
 
 def repo_root() -> Path:
     return REPO_ROOT
+
+
+def spectrum_fixture_file() -> Path:
+    return REPO_ROOT / "tests" / "fixtures" / "spectrum_sample.txt"

@@ -2,7 +2,7 @@
 from pathlib import Path
 
 import Main
-from paths import abundances_file, default_spectrum_file
+from paths import abundances_file, default_spectrum_file, spectrum_fixture_file
 
 
 def test_abundances_file_exists():
@@ -55,9 +55,14 @@ def test_read_formula_unknown_element():
 
 
 def test_upload_spectrum_returns_mass_intensity_pairs():
+    rows = Main.upload_spectrum(str(spectrum_fixture_file()))
+    assert len(rows) > 0
+    assert len(rows[0]) == 2
+
+
+def test_upload_spectrum_large_file_optional():
     spectrum_path = default_spectrum_file()
     if not spectrum_path.is_file():
         return
     rows = Main.upload_spectrum(str(spectrum_path))
     assert len(rows) > 0
-    assert len(rows[0]) == 2
