@@ -1,0 +1,40 @@
+"""Tests for abundance parsing and formula reading."""
+from pathlib import Path
+
+import Main
+from paths import abondances_file, default_spectrum_file
+
+
+def test_abondances_file_exists():
+    assert abondances_file().is_file()
+
+
+def test_enlever_incertitudes_strips_parentheses():
+    assert Main.enlever_incertitudes("35.967545106(29)") == 35.967545106
+
+
+def test_convertir_puissances():
+    assert Main.convertir_puissances("2.911e3") == 2911.0
+
+
+def test_upload_abondances_normalizes_to_100_for_dominant_isotope():
+    data = Main.upload_abondances(str(abondances_file()))
+    oxygen = data["O"]
+    assert max(iso[1] for iso in oxygen) == 100.0
+
+
+def test_lecture_fb_water():
+    data = Main.upload_abondances(str(abondances_file()))
+    molecule = Main.lecture_FB("H2O", data)
+    assert len(molecule) == 2
+    assert molecule[0][1] == 2
+    assert molecule[1][1] == 1
+
+
+def test_upload_spectrum_returns_mass_intensity_pairs():
+    spectrum_path = default_spectrum_file()
+    if not spectrum_path.is_file():
+        return
+    rows = Main.upload_spectrum(str(spectrum_path))
+    assert len(rows) > 0
+    assert len(rows[0]) == 2
