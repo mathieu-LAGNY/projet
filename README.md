@@ -21,6 +21,12 @@ The GUI entry point is `Interface/interface.py`.
 uv run python Interface/interface.py
 ```
 
+Or:
+
+```bash
+uv run python run_app.py
+```
+
 The `abondances/` data folder and `spectrum_list.txt` resolve from the repository root. You do not need to run the program from `Interface/`.
 
 Tests:
