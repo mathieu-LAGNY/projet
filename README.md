@@ -42,6 +42,8 @@ uv run pytest
 
 Dépendances pip gérées par le projet : `matplotlib`, `numpy`, `openpyxl`. `tkinter` et la bibliothèque standard (`math`, `copy`, etc.) viennent avec Python.
 
+Dans **Options → Information on Isotopes**, modifiez un élément puis **Validate**. Le fichier courant est enregistré (menu **File → Save as** pour un autre emplacement).
+
 Pour construire un exécutable standalone : `uv sync --group build`, puis `uv run python setup.py build` dans `Interface`.
 
 ## Installation manuelle (historique)

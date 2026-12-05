@@ -39,6 +39,8 @@ def inf_aff():
     racine_abondance.title('Isotope Information')
     
     racine_abondance.bind('<Escape>', lambda e: racine_abondance.destroy())
+
+    session = {"catalog": None, "content": None, "path": None}
     
         #.............................................................................
     #E         adresse du fichier contenant les abondances relatives
@@ -47,26 +49,39 @@ def inf_aff():
     def afficher_document(filename=None):
         if filename is None:
             filename = str(abondances_file())
-        content = Main.upload_abondances(filename)
+        catalog, content = Main.load_abondances_bundle(filename)
+        session["catalog"] = catalog
+        session["content"] = content
+        session["path"] = filename
         
         def fenetre_atome(abondances,atome):
 
             tab_info = abondances[atome]
+            if not tab_info:
+                messagebox.showinfo(
+                    "No isotopes",
+                    f"Element {atome} has no natural isotope data in this file.",
+                )
+                return
             
             racine_atome = tkinter.Tk()
             racine_atome.title(atome+' Information')
             
             def save_atome():
-                i = 0
-                total = 0
-                for entry in tab_entry:
-                    tab_info_relatif[i][0] = float(entry.get())
-                    total +=  float(entry.get())
-                    i += 1
-                if total < 100.1 and total > 99.9:
-                    tab_info = tab_info_relatif
-                else:
-                    fenetre = messagebox.showinfo("Incorrect argument","The sum of isotopic abundances must be equal to 100.")
+                try:
+                    values = [float(entry.get()) for entry in tab_entry]
+                except ValueError:
+                    messagebox.showinfo(
+                        "Incorrect argument",
+                        "Each isotopic abundance must be a number.",
+                    )
+                    return
+                masses = [row[0] for row in tab_info_relatif]
+                try:
+                    Main.apply_element_edits(abondances, atome, values, masses)
+                except ValueError as error:
+                    messagebox.showinfo("Incorrect argument", str(error))
+                    return
                 racine_atome.destroy()
             
             racine_atome.bind('<Escape>', save_atome)
@@ -108,7 +123,13 @@ def inf_aff():
         for i in range(len(tableau)):
             for j in range(len(tableau[i])):
                 if tableau[i][j] != "":
-                    tkinter.Button(racine_abondance, text=tableau[i][j], command=partial(fenetre_atome, content, tableau[i][j]), width=2, height=1).grid(row=i, column=j)
+                    tkinter.Button(
+                        racine_abondance,
+                        text=tableau[i][j],
+                        command=partial(fenetre_atome, session["content"], tableau[i][j]),
+                        width=2,
+                        height=1,
+                    ).grid(row=i, column=j)
 
     #.............................................................................
     
@@ -122,12 +143,32 @@ def inf_aff():
     #E         none
     #Action    Permet l'enregistrement des nouvelles valeurs dans un fichier texte
     #S         none
-    def enregistrer_document():
-        filename = asksaveasfilename(initialdir=str(abondances_dir()), title="Select file",\
-                                     filetypes=[('txt files','.txt'),('all files','.*')])
+    def enregistrer_document(save_as=False):
+        if session["content"] is None or session["catalog"] is None:
+            messagebox.showinfo("Nothing to save", "Load an abundances file first.")
+            return
+        if save_as:
+            filename = asksaveasfilename(
+                initialdir=str(abondances_dir()),
+                title="Select file",
+                filetypes=[("txt files", ".txt"), ("all files", ".*")],
+            )
+        else:
+            filename = session["path"]
         if not filename:
             return
-        racine_abondance.destroy()
+        try:
+            Main.save_abondances_bundle(
+                session["catalog"], session["content"], filename
+            )
+        except OSError as error:
+            messagebox.showerror("Save failed", str(error))
+            return
+        session["path"] = filename
+        messagebox.showinfo("Saved", f"Abundances saved to:\n{filename}")
+
+    def enregistrer_sous():
+        enregistrer_document(save_as=True)
     #.............................................................................
     
     menu_abondance=tkinter.Menu(racine_abondance) # Creation du systeme de menu
@@ -137,11 +178,17 @@ def inf_aff():
 
     menu1_abondance.add_command(label="Upload", command=changer_document)
     menu1_abondance.add_command(label="Save", command=enregistrer_document)
+    menu1_abondance.add_command(label="Save as", command=enregistrer_sous)
     
     racine_abondance.config(menu=menu_abondance)
 
     afficher_document()
-    Bouton_validation = tkinter.Button(racine_abondance,text='Validate',command=enregistrer_document,padx=100)
+    Bouton_validation = tkinter.Button(
+        racine_abondance,
+        text='Validate',
+        command=enregistrer_document,
+        padx=100,
+    )
     Bouton_validation.grid(row=12,columnspan=20,pady=10)
 #.............................................................................
 
