@@ -1,0 +1,27 @@
+[project]
+name = "projet"
+version = "0.5.0"
+description = "Isotopic mass spectrum calculator (direct and inverse)"
+readme = "README.md"
+requires-python = ">=3.10,<3.14"
+dependencies = [
+    "matplotlib>=3.8",
+    "numpy>=1.26",
+    "openpyxl>=3.1",
+]
+
+[dependency-groups]
+build = [
+    "cx-freeze>=7.0",
+]
+dev = [
+    "pytest>=8.0",
+]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["Interface"]
+addopts = "-q"

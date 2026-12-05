@@ -15,20 +15,42 @@ Il est nécessaire d'avoir une installation de python avec tout les modules néc
 * tkinter
 * pylab
 * openpyxl
+* numpy
 * copy
 * math
 
 # Mise en place
 
-Pour pouvoir continuer le programme, une installation de python avec les bons modules est nécessaire.
-Ma version de Python est la 3.6.9, mais il est fortement possible que cela fonctionne avec une autre version plus récente. Les modules modules utilisés sont indiqués ci-dessus, je les ai installés avec leur version la plus récente (entre avril et juillet 2020).
-Certains modules comme math seront surement installés dans votre disstribution de python, pour installer les autres modules, je ne peux que vous encourager à aller chercher les sources officielles et à vous fier à leurs consignes d'installation. En cas de problème, je vous conseille de chercher sur google, quelqu'un a sans doute eu le même problème que vous auparavant et la réponse aura de bonne chance d'être dans les premiers résultats.
+## Environnement local avec uv (recommandé)
 
-Je recommande de télécharger les sources complètes du programme et de tenter de lancer avec python le programme interface.py dans le dossier interface. Votre interpréteur vous indiquera quels modules manquent le cas échéant.
+1. Installez [uv](https://docs.astral.sh/uv/) si nécessaire.
+2. À la racine du dépôt : `uv sync` (crée `.venv` et installe les dépendances de `pyproject.toml`).
+3. Lancez l’interface depuis le dossier `Interface` (les chemins relatifs vers `abondances/` le supposent) :
+
+```bash
+uv run python Interface/interface.py
+```
+
+Les fichiers `abondances/` et `spectrum_list.txt` sont résolus depuis la racine du dépôt. Vous n’avez plus besoin de lancer le programme depuis `Interface/`.
+
+Tests :
+
+```bash
+uv sync --group dev
+uv run pytest
+```
+
+Dépendances pip gérées par le projet : `matplotlib`, `numpy`, `openpyxl`. `tkinter` et la bibliothèque standard (`math`, `copy`, etc.) viennent avec Python.
+
+Pour construire un exécutable standalone : `uv sync --group build`, puis `uv run python setup.py build` dans `Interface`.
+
+## Installation manuelle (historique)
+
+Une installation Python 3.10 ou plus récente avec les modules listés ci-dessus reste possible. Lancez `interface.py` depuis le dossier `Interface`.
 
 # Structure
 
-Le dossier abondance contient le fichier des abondances naturelles. Le dossier interface contient tout le code. Les nom des fichiers python sont explicites. Le fichier texte TO DO.txt contient mes petites notes prises pendant les réunions.
+Le dossier `abondances` contient le fichier des abondances naturelles. Le dossier `Interface` contient tout le code. Les nom des fichiers python sont explicites. Le fichier texte TO DO.txt contient mes petites notes prises pendant les réunions.
 
 # Pour le futur
 
