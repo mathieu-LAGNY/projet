@@ -31,6 +31,29 @@ def test_read_formula_water():
     assert molecule[1][1] == 1
 
 
+def test_parse_oxygen_spec_accepts_comma_list():
+    assert Main.parse_oxygen_spec("1,1,3") == [1, 1, 3]
+
+
+def test_parse_oxygen_spec_rejects_float_counts():
+    try:
+        Main.parse_oxygen_spec("1.5")
+        raised = False
+    except ValueError:
+        raised = True
+    assert raised
+
+
+def test_read_formula_unknown_element():
+    data = Main.upload_abundances(str(abundances_file()))
+    try:
+        Main.read_formula("Xy", data)
+        raised = False
+    except ValueError:
+        raised = True
+    assert raised
+
+
 def test_upload_spectrum_returns_mass_intensity_pairs():
     spectrum_path = default_spectrum_file()
     if not spectrum_path.is_file():

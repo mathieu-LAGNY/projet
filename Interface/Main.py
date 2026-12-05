@@ -61,6 +61,35 @@ def save_abundances_bundle(catalog, content, filename):
 save_abondances_bundle = save_abundances_bundle
 
 
+def parse_oxygen_spec(text: str) -> list[int]:
+    """Parse a comma-separated list of enriched oxygen site counts."""
+    stripped = text.strip()
+    if not stripped:
+        raise ValueError("Enter at least one oxygen count (comma-separated integers).")
+    values = []
+    for part in stripped.split(","):
+        token = part.strip()
+        if not token:
+            continue
+        try:
+            number = float(token)
+        except ValueError as error:
+            raise ValueError(f"Invalid oxygen count {token!r}.") from error
+        if number != int(number):
+            raise ValueError(f"Oxygen count must be a whole number (got {token!r}).")
+        values.append(int(number))
+    if not values:
+        raise ValueError("Enter at least one oxygen count (comma-separated integers).")
+    return values
+
+
+def _element_table(abundances, symbol: str):
+    try:
+        return abundances[symbol]
+    except KeyError as error:
+        raise ValueError(f"Unknown element {symbol!r} in formula.") from error
+
+
 def read_formula(formula, abundances=None):
     """Parse a molecular formula into [[isotope_table], atom_count], ..."""
     if abundances is None:
@@ -74,30 +103,38 @@ def read_formula(formula, abundances=None):
         if formula[index].isupper():
             next_index = index + 1
             if index + 1 == len(formula) or formula[index + 1].isupper():
-                molecule.append([abundances[formula[index]], 1])
+                molecule.append([_element_table(abundances, formula[index]), 1])
                 index += 1
             elif is_number(formula[index + 1]):
                 count_text = ""
-                while is_number(formula[next_index]):
+                while next_index < len(formula) and is_number(formula[next_index]):
                     count_text += formula[next_index]
                     next_index += 1
-                    if next_index >= len(formula):
-                        break
-                molecule.append([abundances[formula[index]], int(count_text)])
+                molecule.append(
+                    [_element_table(abundances, formula[index]), int(count_text)]
+                )
 
             elif formula[index + 1].islower():
                 next_index += 1
                 symbol = formula[index] + formula[index + 1]
-                if formula[index + 2].isupper():
-                    molecule.append([abundances[symbol], 1])
-                elif is_number(formula[index + 2]):
+                if next_index >= len(formula):
+                    raise ValueError(f"Unexpected end of formula after {symbol!r}.")
+                if formula[next_index].isupper():
+                    molecule.append([_element_table(abundances, symbol), 1])
+                elif is_number(formula[next_index]):
                     count_text = ""
-                    while is_number(formula[next_index]):
+                    while next_index < len(formula) and is_number(formula[next_index]):
                         count_text += formula[next_index]
                         next_index += 1
-                        if next_index >= len(formula):
-                            break
-                    molecule.append([abundances[symbol], int(count_text)])
+                    molecule.append(
+                        [_element_table(abundances, symbol), int(count_text)]
+                    )
+                else:
+                    raise ValueError(f"Invalid formula near {symbol!r}.")
+            else:
+                raise ValueError(f"Invalid formula at position {index!r}.")
+        else:
+            raise ValueError(f"Invalid formula at position {index!r}.")
         index = next_index
     return molecule
 
