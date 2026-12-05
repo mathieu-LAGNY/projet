@@ -15,3 +15,7 @@ def abundances_dir() -> Path:
 
 def default_spectrum_file() -> Path:
     return REPO_ROOT / "spectrum_list.txt"
+
+
+def repo_root() -> Path:
+    return REPO_ROOT
