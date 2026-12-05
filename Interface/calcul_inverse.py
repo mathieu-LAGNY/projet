@@ -10,7 +10,15 @@ from copy import deepcopy
 import numpy as np
 
 O = [[15.99491461956, 100.0], [16.9991317, 0.03809256493278667], [17.999161, 0.20549936345319125]]
-U = [[234.04095,0.006],[235.04393,0.7253],[238.05079,100]]
+
+
+def _same_isotope_table(left, right, mass_tolerance=1e-6):
+    if len(left) != len(right):
+        return False
+    for pair_left, pair_right in zip(left, right):
+        if abs(pair_left[0] - pair_right[0]) > mass_tolerance:
+            return False
+    return True
 
 def deresolution(K,resolution):
 #   print('appel de deresolution')
@@ -268,20 +276,21 @@ def nettoyagespectremesure(L,RE,resolution):
 
 def problemeinverse(AU,listedesOx,MES,resolution,sensibilite):
     #D'abord, il faut enlever les oxygènes à chercher de la formule de la molécule totale
-    nombre=-1
-    somme=0
-    for i in range(len(listedesOx)):
-        somme=somme+listedesOx[i]
-    for j in range(len(AU)):
-        if AU[j][0]==O:
-            nombre=AU[j][1]
-            position=j
-    AV=[]
-    for i in range(j):
+    nombre = -1
+    somme = sum(listedesOx)
+    position = None
+    for index, fragment in enumerate(AU):
+        if _same_isotope_table(fragment[0], O):
+            nombre = fragment[1]
+            position = index
+    if position is None:
+        raise ValueError("The formula must contain at least one oxygen atom.")
+    AV = []
+    for i in range(position):
         AV.append(AU[i])
-    if nombre>somme:
-        AV.append([O,nombre-somme])
-    for i in range(j+1,len(U)):
+    if nombre > somme:
+        AV.append([O, nombre - somme])
+    for i in range(position + 1, len(AU)):
         AV.append(AU[i])
     #etape 1°
     Base=calculdirect(AV, resolution, sensibilite)
@@ -324,9 +333,9 @@ def problemeinverse(AU,listedesOx,MES,resolution,sensibilite):
     resultat=(100/max([abs(valeur) for valeur in solution]))*solution
     #print('etape7premiermorceau: resultat=',resultat)
     sortie=[]
-    for i in range(len(resultat)):
-#        sortie.append([masses[i][0],resultat[i]])
-        sortie.append([masses[i][0],float(resultat[i])])
+    resultat_flat = np.asarray(resultat).reshape(-1)
+    for i in range(len(resultat_flat)):
+        sortie.append([masses[i][0], float(resultat_flat[i])])
     #print('etape7deuxiemepartie: sortie=',sortie)
     #etape 8° ATTENTION A LA NORMALISATION:BASE100!!!!!
 #    imageapprochee1=matrice3*solution
@@ -343,7 +352,8 @@ def problemeinverse(AU,listedesOx,MES,resolution,sensibilite):
 #    estimerreur=(imageapprochee2-imagevecteurnormalisee).norm()
     estimerreur=abs(imageapprochee2-imagevecteurnormalisee)
 #    return sortie,estimerreur
-    return sortie,[float(valeur) for valeur in estimerreur]
+    error_vector = np.asarray(estimerreur).reshape(-1)
+    return sortie, [float(value) for value in error_vector]
 
 #molecule = [[[[12.0, 100.0], [13.0033548378, 1.0815728292732234]], 13], [[[1.00782503207, 100.0], [2.0141017778, 0.011501322652104991]], 17], [[[15.99491461956, 100.0], [16.9991317, 0.03809256493278667], [17.999161, 0.20549936345319125]], 2]]
 #spectre=calculdirect(molecule,resolution,sensibilite)
