@@ -14,7 +14,8 @@ import png_management
 import xls_management
 from calcul_direct import calculdirect
 from calcul_inverse import problemeinverse
-from paths import abundances_dir, abundances_file, repo_root
+from app_logging import configure_logging
+from paths import abundances_dir, abundances_file, default_spectrum_file, repo_root
 
 
 class ExportMenus:
@@ -481,16 +482,19 @@ def inverse_tab(parent):
     oxygen_spec_entry.insert(0, "1")
     oxygen_spec_entry.grid(row=2, column=2, columnspan=2, padx=20)
 
-    spectrum_path_entry = tkinter.Entry(selection)
+    tkinter.Label(selection, text="Spectrum file", padx=20).grid(row=5, column=1)
+    spectrum_path_entry = tkinter.Entry(selection, width=48)
+    spectrum_path_entry.insert(0, str(default_spectrum_file()))
+    spectrum_path_entry.grid(row=5, column=2, columnspan=2, padx=20, sticky="ew")
     tkinter.Button(
         selection, text="Import measured spectrum", command=import_measured_spectrum
-    ).grid(row=5, column=1, columnspan=2)
+    ).grid(row=6, column=1, columnspan=2)
     tkinter.Button(selection, text="Compute", command=run_inverse_calculation).grid(
-        row=6, column=1, columnspan=2
+        row=7, column=1, columnspan=2
     )
 
     validation = tkinter.LabelFrame(parent, text="Validation", padx=10, pady=10)
-    validation.grid(row=6, column=1, columnspan=2, padx=10, pady=10)
+    validation.grid(row=8, column=1, columnspan=2, padx=10, pady=10)
     sort_var = tkinter.IntVar()
     tkinter.Radiobutton(
         validation,
@@ -514,6 +518,7 @@ def inverse_tab(parent):
 
 def main():
     """Start the mass spectrometer desktop application."""
+    configure_logging()
     root = tkinter.Tk()
     root.title("Mass Spectrometer")
 

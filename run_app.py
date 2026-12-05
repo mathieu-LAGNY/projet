@@ -6,8 +6,12 @@ from pathlib import Path
 
 
 def main() -> None:
-    interface_dir = Path(__file__).resolve().parent / "Interface"
+    root = Path(__file__).resolve().parent
+    interface_dir = root / "Interface"
     sys.path.insert(0, str(interface_dir))
+    from app_logging import configure_logging
+
+    configure_logging()
     runpy.run_path(str(interface_dir / "interface.py"), run_name="__main__")
 
 
