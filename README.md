@@ -38,7 +38,9 @@ uv run pytest
 
 Managed pip dependencies: `matplotlib`, `numpy`, `openpyxl`. `tkinter` and the standard library come with your Python build.
 
-In **Options → Information on Isotopes**, edit an element and click **Validate** to save the current file. Use **File → Save as** in that window for another path.
+Use **Tools → Edit isotopic abundances** to open the periodic-table editor. Click an element, edit values, and click **Validate** to save. That window also has **Open**, **Save**, and **Save as** for the abundances file.
+
+After a direct calculation, use **File → Export results** for Excel or PNG, or **View spectrum chart** for the plot.
 
 Standalone executable: `uv sync --group build`, then `cd Interface` and `uv run python setup.py build`. The build bundles the `abondances` data folder via `include_files`.
 
