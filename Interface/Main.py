@@ -8,6 +8,8 @@ Created on Thu May 14 12:39:15 2020
 #import time
 from copy import deepcopy
 
+from paths import abondances_file, default_spectrum_file
+
 "-------------------------------------------------------------"
 
 """Récupération des informations du document table"""
@@ -43,8 +45,10 @@ def is_number(v):
 #E         filename,  le nom du fichier contenant les abondances.
 #Action    Permet de récupérer les valeurs des abondances isotopiques depuis un fichier texte
 #S         abondances,  un dictionnaire dont les indices sont les symboles chimiques des atomes
-def upload_abondances(filename="./../abondances/abondances.txt"):
-    table = open(filename,"r")
+def upload_abondances(filename=None):
+    if filename is None:
+        filename = str(abondances_file())
+    table = open(filename, "r")
     tableau = table.read().split("\n")
     abondances = {}
 
@@ -103,7 +107,9 @@ def upload_abondances(filename="./../abondances/abondances.txt"):
 #E         fb, la formule brute à traiter, abondances, un dictionnaire contenant les abondances
 #Action    Permet d'analyser la formule brute et de connaître les atomes utilisés ainsi que leurs nombres.
 #S         tableau de couples ["Symbole chimique", nombre d'atomes]
-def lecture_FB(fb,abondances=upload_abondances()):  
+def lecture_FB(fb, abondances=None):
+    if abondances is None:
+        abondances = upload_abondances()  
     if (fb != ""):
         tab = list(fb)
         i = 0
@@ -214,7 +220,9 @@ def convertir_puissances(chaine):
 #E         filename,  le nom du fichier contenant le spectre.
 #Action    Permet de récupérer les valeurs zommée d'un spectre depuis un fichier texte
 #S         abondances,  un dictionnaire dont les indices sont les symboles chimiques des atomes
-def upload_spectrum(filename="./../spectrum_list.txt"):
+def upload_spectrum(filename=None):
+    if filename is None:
+        filename = str(default_spectrum_file())
     try:
         with open(filename, encoding='utf-16') as f:
             tableau = f.read()
