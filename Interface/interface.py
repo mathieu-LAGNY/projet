@@ -16,8 +16,18 @@ from calcul_direct import calculdirect
 from calcul_inverse import problemeinverse
 from app_logging import configure_logging
 from paths import abundances_dir, abundances_file, default_spectrum_file, repo_root
+from periodic_data import PERIODIC_TABLE
+from ui_accessibility import (
+    add_menu_cascade,
+    add_menu_command,
+    attach_field_description,
+    bind_compute_on_enter,
+    bind_run_shortcuts,
+    collect_periodic_symbols,
+    configure_dialog,
+    show_accessibility_help,
+)
 from ui_components import (
-    PERIODIC_TABLE,
     ResultPanel,
     StatusBar,
     add_labeled_entry,
@@ -29,9 +39,20 @@ from ui_theme import PADDING, apply_theme
 class ExportMenus:
     """File menu items updated after a successful direct calculation."""
 
-    def __init__(self, file_menu, save_as_menu):
+    def __init__(self, file_menu, save_as_menu, parent):
         self.file_menu = file_menu
         self.save_as_menu = save_as_menu
+        self._parent = parent
+        self._chart_master = parent
+        self.last_result = None
+        self.last_formula = ""
+
+    def prompt_run_direct_first(self) -> None:
+        messagebox.showinfo(
+            "Export",
+            "Run a direct calculation on the Direct calculation tab first.",
+            parent=self._parent,
+        )
 
 
 def show_isotope_information(master=None):
@@ -54,6 +75,16 @@ def show_isotope_information(master=None):
 
     toolbar = ttk.Frame(window, padding=(PADDING, 0))
     toolbar.pack(fill=tkinter.X)
+
+    picker_frame = ttk.LabelFrame(window, text="Find element (keyboard)", padding=PADDING)
+    picker_frame.pack(fill=tkinter.X, padx=PADDING, pady=(0, 4))
+    element_picker = ttk.Combobox(
+        picker_frame,
+        values=collect_periodic_symbols(),
+        width=14,
+    )
+    element_picker.pack(side=LEFT, padx=(0, 8))
+
     table_frame = ttk.Frame(window, padding=PADDING)
     table_frame.pack(fill=BOTH, expand=True)
 
@@ -72,86 +103,116 @@ def show_isotope_information(master=None):
         for widget in table_frame.winfo_children():
             widget.destroy()
 
-        def open_element_editor(abundances, symbol):
-            isotopes = abundances[symbol]
-            if not isotopes:
-                messagebox.showinfo(
-                    "No isotopes",
-                    f"Element {symbol} has no data in this file.",
-                    parent=window,
-                )
-                return
-
-            dialog = tkinter.Toplevel(window)
-            dialog.title(f"{symbol} — isotopic abundances")
-            dialog.transient(window)
-            dialog.grab_set()
-
-            body = ttk.Frame(dialog, padding=PADDING)
-            body.pack(fill=BOTH, expand=True)
-            ttk.Label(
-                body,
-                text="Enter abundances (%). They must sum to 100.",
-                style="Hint.TLabel",
-            ).grid(row=0, column=0, columnspan=2, sticky=W, pady=(0, 8))
-
-            percent_rows = Main.relative_to_total(isotopes)
-            entries = []
-
-            ttk.Label(body, text="Isotope", font=("Segoe UI", 9, "bold")).grid(
-                row=1, column=0, padx=8
-            )
-            ttk.Label(body, text="Abundance (%)", font=("Segoe UI", 9, "bold")).grid(
-                row=1, column=1, padx=8
-            )
-
-            for index in range(len(percent_rows)):
-                mass_label = f"{symbol}-{round(percent_rows[index][0])}"
-                ttk.Label(body, text=mass_label).grid(
-                    row=index + 2, column=0, padx=8, pady=2
-                )
-                entry = ttk.Entry(body, width=16)
-                entry.grid(row=index + 2, column=1, padx=8, pady=2)
-                entry.insert(0, str(percent_rows[index][1]))
-                entries.append(entry)
-
-            def validate_element():
-                try:
-                    values = [float(entry.get()) for entry in entries]
-                except ValueError:
-                    messagebox.showerror(
-                        "Invalid input",
-                        "Each abundance must be a number.",
-                        parent=dialog,
-                    )
-                    return
-                masses = [row[0] for row in percent_rows]
-                try:
-                    Main.apply_element_edits(abundances, symbol, values, masses)
-                except ValueError as error:
-                    messagebox.showerror("Invalid input", str(error), parent=dialog)
-                    return
-                dialog.destroy()
-
-            btn_row = ttk.Frame(dialog, padding=PADDING)
-            btn_row.pack(fill=tkinter.X)
-            ttk.Button(btn_row, text="Apply", command=validate_element).pack(side=RIGHT)
-            ttk.Button(btn_row, text="Cancel", command=dialog.destroy).pack(
-                side=RIGHT, padx=(0, 8)
-            )
-            dialog.bind("<Escape>", lambda _event: dialog.destroy())
-
         for row_index, row in enumerate(PERIODIC_TABLE):
             for column_index, symbol in enumerate(row):
                 if symbol != "":
-                    ttk.Button(
+                    button = ttk.Button(
                         table_frame,
                         text=symbol,
                         width=4,
                         command=partial(
                             open_element_editor, session["content"], symbol
                         ),
-                    ).grid(row=row_index, column=column_index, padx=1, pady=1)
+                    )
+                    button.grid(row=row_index, column=column_index, padx=1, pady=1)
+                    attach_field_description(
+                        button,
+                        f"Element {symbol}",
+                        "Open isotope editor for this element.",
+                    )
+
+    def open_element_editor(abundances, symbol):
+        isotopes = abundances[symbol]
+        if not isotopes:
+            messagebox.showinfo(
+                "No isotopes",
+                f"Element {symbol} has no data in this file.",
+                parent=window,
+            )
+            return
+
+        dialog = tkinter.Toplevel(window)
+        dialog.title(f"{symbol} — isotopic abundances")
+        dialog.transient(window)
+        dialog.grab_set()
+
+        body = ttk.Frame(dialog, padding=PADDING)
+        body.pack(fill=BOTH, expand=True)
+        ttk.Label(
+            body,
+            text="Enter abundances (%). They must sum to 100.",
+            style="Hint.TLabel",
+        ).grid(row=0, column=0, columnspan=2, sticky=W, pady=(0, 8))
+
+        percent_rows = Main.relative_to_total(isotopes)
+        entries = []
+
+        ttk.Label(body, text="Isotope", font=("Segoe UI", 9, "bold")).grid(
+            row=1, column=0, padx=8
+        )
+        ttk.Label(body, text="Abundance (%)", font=("Segoe UI", 9, "bold")).grid(
+            row=1, column=1, padx=8
+        )
+
+        for index in range(len(percent_rows)):
+            mass_label = f"{symbol}-{round(percent_rows[index][0])}"
+            ttk.Label(body, text=mass_label).grid(
+                row=index + 2, column=0, padx=8, pady=2
+            )
+            entry = ttk.Entry(body, width=16)
+            entry.grid(row=index + 2, column=1, padx=8, pady=2)
+            entry.insert(0, str(percent_rows[index][1]))
+            entries.append(entry)
+
+        def validate_element():
+            try:
+                values = [float(entry.get()) for entry in entries]
+            except ValueError:
+                messagebox.showerror(
+                    "Invalid input",
+                    "Each abundance must be a number.",
+                    parent=dialog,
+                )
+                return
+            masses = [row[0] for row in percent_rows]
+            try:
+                Main.apply_element_edits(abundances, symbol, values, masses)
+            except ValueError as error:
+                messagebox.showerror("Invalid input", str(error), parent=dialog)
+                return
+            dialog.destroy()
+
+        btn_row = ttk.Frame(dialog, padding=PADDING)
+        btn_row.pack(fill=tkinter.X)
+        apply_btn = ttk.Button(btn_row, text="Apply", command=validate_element)
+        apply_btn.pack(side=RIGHT)
+        ttk.Button(btn_row, text="Cancel", command=dialog.destroy).pack(
+            side=RIGHT, padx=(0, 8)
+        )
+        configure_dialog(
+            dialog,
+            on_apply=validate_element,
+            on_cancel=dialog.destroy,
+            first_focus=entries[0] if entries else None,
+        )
+
+    def edit_picked_element():
+        symbol = element_picker.get().strip()
+        if not symbol:
+            messagebox.showinfo(
+                "No element",
+                "Type or select an element symbol (for example O or Fe).",
+                parent=window,
+            )
+            return
+        if session["content"] is None:
+            return
+        open_element_editor(session["content"], symbol)
+
+    ttk.Button(picker_frame, text="Edit element…", command=edit_picked_element).pack(
+        side=LEFT
+    )
+    bind_compute_on_enter(element_picker, edit_picked_element)
 
     def upload_abundances_file():
         filename = filedialog.askopenfilename(
@@ -239,8 +300,12 @@ def display_spectrum_chart(result, raw_formula, master=None):
     canvas.get_tk_widget().pack(side=tkinter.TOP, fill=BOTH, expand=True)
     ttk.Label(
         window,
-        text="Tip: use the toolbar to zoom or save the figure.",
+        text=(
+            "This chart is visual only. Use the results table or File → Export results "
+            "for screen readers and data export. Use the matplotlib toolbar to zoom or save."
+        ),
         style="Hint.TLabel",
+        wraplength=600,
     ).pack(fill=tkinter.X, padx=PADDING, pady=4)
 
 
@@ -279,25 +344,36 @@ def execute_direct_calculation(
         result,
     )
     status_bar.set(
-        f"Direct calculation: {len(result)} peak(s) for {raw_formula.strip()}."
+        f"Direct calculation: {len(result)} peak(s) for {raw_formula.strip()}.",
+        announce=True,
     )
+    result_panel.focus_results()
 
     if export_menus is not None:
+        export_menus.last_result = result
+        export_menus.last_formula = raw_formula.strip()
         export_menus.file_menu.delete(1)
         export_menus.save_as_menu.delete(0)
         export_menus.save_as_menu.delete(0)
-        export_menus.file_menu.add_command(
-            label="View spectrum chart",
-            command=lambda: display_spectrum_chart(
+        add_menu_command(
+            export_menus.file_menu,
+            "View spectrum chart",
+            lambda: display_spectrum_chart(
                 result, raw_formula.strip(), chart_master
             ),
+            access_key="v",
         )
-        export_menus.save_as_menu.add_command(
-            label="Excel (.xlsx)…", command=lambda: save_spectrum_xls(result)
+        add_menu_command(
+            export_menus.save_as_menu,
+            "Excel (.xlsx)…",
+            lambda: save_spectrum_xls(result),
+            access_key="e",
         )
-        export_menus.save_as_menu.add_command(
-            label="PNG image…",
-            command=lambda: save_spectrum_png(result, raw_formula.strip()),
+        add_menu_command(
+            export_menus.save_as_menu,
+            "PNG image…",
+            lambda: save_spectrum_png(result, raw_formula.strip()),
+            access_key="p",
         )
     return result
 
@@ -343,8 +419,10 @@ def execute_inverse_calculation(
         result,
     )
     status_bar.set(
-        f"Inverse calculation: {len(result)} oxygen pattern(s) for {raw_formula.strip()}."
+        f"Inverse calculation: {len(result)} oxygen pattern(s) for {raw_formula.strip()}.",
+        announce=True,
     )
+    result_panel.focus_results()
     return result
 
 
@@ -368,10 +446,6 @@ def save_spectrum_png(spectrum, raw_formula):
         png_management.export_diag(spectrum, filename, raw_formula)
 
 
-def _bind_compute_on_enter(widget, callback):
-    widget.bind("<Return>", lambda _event: callback())
-
-
 def direct_tab(parent, export_menus=None, status_bar: StatusBar | None = None):
     form_host, results_host = create_input_results_panes(parent)
 
@@ -379,7 +453,7 @@ def direct_tab(parent, export_menus=None, status_bar: StatusBar | None = None):
     form.pack(fill=BOTH, expand=True)
     form.columnconfigure(1, weight=1)
 
-    sort_bar = ttk.Frame(results_host)
+    sort_bar = ttk.LabelFrame(results_host, text="Sort results", padding=(4, 4))
     sort_bar.pack(fill=tkinter.X, pady=(0, 4))
 
     result_panel = ResultPanel(results_host, title="Isotopic distribution")
@@ -451,12 +525,18 @@ def direct_tab(parent, export_menus=None, status_bar: StatusBar | None = None):
         command=resort_only,
     ).pack(side=LEFT, padx=4)
 
-    ttk.Button(
-        form, text="Calculate spectrum", style="Accent.TButton", command=run_direct_calculation
-    ).grid(row=6, column=0, columnspan=2, sticky=E, pady=(PADDING, 0))
+    calc_button = ttk.Button(
+        form,
+        text="Calculate spectrum",
+        style="Accent.TButton",
+        command=run_direct_calculation,
+    )
+    calc_button.grid(row=6, column=0, columnspan=2, sticky=E, pady=(PADDING, 0))
 
     for entry in (formula_entry, resolution_entry, sensitivity_entry):
-        _bind_compute_on_enter(entry, run_direct_calculation)
+        bind_compute_on_enter(entry, run_direct_calculation)
+    bind_run_shortcuts(parent, run_direct_calculation)
+    bind_run_shortcuts(form, run_direct_calculation)
 
 
 def inverse_tab(parent, status_bar: StatusBar | None = None):
@@ -466,7 +546,7 @@ def inverse_tab(parent, status_bar: StatusBar | None = None):
     form.pack(fill=BOTH, expand=True)
     form.columnconfigure(1, weight=1)
 
-    sort_bar = ttk.Frame(results_host)
+    sort_bar = ttk.LabelFrame(results_host, text="Sort results", padding=(4, 4))
     sort_bar.pack(fill=tkinter.X, pady=(0, 4))
 
     result_panel = ResultPanel(results_host, title="Oxygen isotope solution")
@@ -475,10 +555,25 @@ def inverse_tab(parent, status_bar: StatusBar | None = None):
     sort_var = tkinter.IntVar(value=0)
     last_result_holder = {"rows": None, "formula": ""}
 
-    formula_entry = add_labeled_entry(form, 0, "Molecular formula", "")
-    resolution_entry = add_labeled_entry(form, 2, "Resolution (u)", "")
+    formula_entry = add_labeled_entry(
+        form,
+        0,
+        "Molecular formula",
+        "Chemical formula for the molecule in the measured spectrum.",
+    )
+    resolution_entry = add_labeled_entry(
+        form,
+        2,
+        "Resolution (u)",
+        "Minimum spacing between distinct masses in the model.",
+    )
     resolution_entry.insert(0, "0.1")
-    sensitivity_entry = add_labeled_entry(form, 4, "Sensitivity", "")
+    sensitivity_entry = add_labeled_entry(
+        form,
+        4,
+        "Sensitivity",
+        "Peaks below this fraction of the base are omitted.",
+    )
     sensitivity_entry.insert(0, "0.00001")
 
     oxygen_frame = ttk.LabelFrame(form, text="Enriched oxygen sites", padding=PADDING)
@@ -494,6 +589,11 @@ def inverse_tab(parent, status_bar: StatusBar | None = None):
     oxygen_spec_entry = ttk.Entry(oxygen_frame, width=28)
     oxygen_spec_entry.insert(0, "1")
     oxygen_spec_entry.grid(row=1, column=1, sticky="ew", pady=4)
+    attach_field_description(
+        oxygen_spec_entry,
+        "Oxygen types",
+        "Comma-separated counts per enriched type (e.g. 1 or 1,1 or 3,3).",
+    )
 
     ttk.Label(form, text="Measured spectrum").grid(
         row=8, column=0, sticky=NW, pady=4
@@ -504,6 +604,11 @@ def inverse_tab(parent, status_bar: StatusBar | None = None):
     spectrum_path_entry = ttk.Entry(spectrum_row)
     spectrum_path_entry.insert(0, str(default_spectrum_file()))
     spectrum_path_entry.grid(row=0, column=0, sticky="ew", padx=(0, 6))
+    attach_field_description(
+        spectrum_path_entry,
+        "Measured spectrum",
+        "Path to a text file with mass and intensity pairs.",
+    )
 
     def browse_spectrum():
         filename = filedialog.askopenfilename(
@@ -578,7 +683,17 @@ def inverse_tab(parent, status_bar: StatusBar | None = None):
         command=run_inverse_calculation,
     ).grid(row=10, column=0, columnspan=2, sticky=E, pady=(PADDING, 0))
 
-    _bind_compute_on_enter(formula_entry, run_inverse_calculation)
+    inverse_entries = (
+        formula_entry,
+        resolution_entry,
+        sensitivity_entry,
+        oxygen_spec_entry,
+        spectrum_path_entry,
+    )
+    for entry in inverse_entries:
+        bind_compute_on_enter(entry, run_inverse_calculation)
+    bind_run_shortcuts(parent, run_inverse_calculation)
+    bind_run_shortcuts(form, run_inverse_calculation)
 
 
 def main():
@@ -593,33 +708,60 @@ def main():
 
     menu_bar = tkinter.Menu(root)
     file_menu = tkinter.Menu(menu_bar, tearoff=0)
-    menu_bar.add_cascade(label="File", menu=file_menu)
+    add_menu_cascade(menu_bar, "File", file_menu, "f")
 
     save_as_menu = tkinter.Menu(file_menu, tearoff=0)
-    file_menu.add_cascade(label="Export results", menu=save_as_menu)
-    file_menu.add_command(label="View spectrum chart", state="disabled")
-    save_as_menu.add_command(label="Excel (.xlsx)…", state="disabled")
-    save_as_menu.add_command(label="PNG image…", state="disabled")
-    export_menus = ExportMenus(file_menu, save_as_menu)
+    add_menu_cascade(file_menu, "Export results", save_as_menu, "e")
+    export_menus = ExportMenus(file_menu, save_as_menu, root)
+    add_menu_command(
+        file_menu,
+        "View spectrum chart",
+        export_menus.prompt_run_direct_first,
+        access_key="v",
+    )
+    add_menu_command(
+        save_as_menu,
+        "Excel (.xlsx)…",
+        export_menus.prompt_run_direct_first,
+        access_key="e",
+    )
+    add_menu_command(
+        save_as_menu,
+        "PNG image…",
+        export_menus.prompt_run_direct_first,
+        access_key="p",
+    )
 
     tools_menu = tkinter.Menu(menu_bar, tearoff=0)
-    menu_bar.add_cascade(label="Tools", menu=tools_menu)
-    tools_menu.add_command(
-        label="Edit isotopic abundances…",
-        command=lambda: show_isotope_information(root),
+    add_menu_cascade(menu_bar, "Tools", tools_menu, "t")
+    add_menu_command(
+        tools_menu,
+        "Edit isotopic abundances…",
+        lambda: show_isotope_information(root),
+        access_key="e",
     )
 
     help_menu = tkinter.Menu(menu_bar, tearoff=0)
-    menu_bar.add_cascade(label="Help", menu=help_menu)
-    help_menu.add_command(
-        label="About",
-        command=lambda: messagebox.showinfo(
+    add_menu_cascade(menu_bar, "Help", help_menu, "h")
+    add_menu_command(
+        help_menu,
+        "Accessibility…",
+        lambda: show_accessibility_help(root),
+        access_key="a",
+    )
+    add_menu_command(
+        help_menu,
+        "About",
+        lambda: messagebox.showinfo(
             "About",
             "Mass Spectrometer\n"
             "Direct and inverse isotopic distribution calculations.\n\n"
-            "Set MASS_SPEC_LOG=DEBUG for detailed logs in the console.",
+            "Set MASS_SPEC_LOG=DEBUG for detailed logs in the console.\n"
+            "Set MASS_SPEC_A11Y_HIGH_CONTRAST=1 for higher-contrast hints.\n\n"
+            "See docs/accessibility.md for keyboard help.",
             parent=root,
         ),
+        access_key="b",
     )
 
     root.config(menu=menu_bar)

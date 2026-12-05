@@ -1,19 +1,9 @@
 """Reusable Tk/ttk widgets for the mass spectrometer UI."""
+import tkinter
 from tkinter import END, BOTH, LEFT, RIGHT, VERTICAL, X, Y, ttk
 
+from ui_accessibility import attach_field_description
 from ui_theme import FORM_LABEL_WIDTH, PADDING
-
-PERIODIC_TABLE = [
-    ["H", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "He"],
-    ["Li", "Be", "", "", "", "", "", "", "", "", "", "", "B", "C", "N", "O", "F", "Ne"],
-    ["Na", "Mg", "", "", "", "", "", "", "", "", "", "", "Al", "Si", "P", "S", "Cl", "Ar"],
-    ["K", "Ca", "Sc", "Ti", "V", "Cr", "Mn", "Fe", "Co", "Ni", "Cu", "Zn", "Ga", "Ge", "As", "Se", "Br", "Kr"],
-    ["Rb", "Sr", "Y", "Zr", "Nb", "Mo", "Tc", "Ru", "Rh", "Pd", "Ag", "Cd", "In", "Sn", "Sb", "Te", "I", "Xe"],
-    ["Cs", "Ba", "57-71", "Hf", "Ta", "W", "Re", "Os", "Ir", "Pt", "Au", "Hg", "Tl", "Pb", "Bi", "Po", "At", "Rn"],
-    ["Fr", "Ra", "89-103", "Rf", "Db", "Sg", "Bh", "Hs", "Mt", "Ds", "Rg", "Cn", "Uut", "Fl", "Uup", "Lv", "Ts", "Og"],
-    ["", "", "La", "Ce", "Pr", "Nd", "Pm", "Sm", "Eu", "Gd", "Tb", "Dy", "Ho", "Er", "Tm", "Yb", "Lu"],
-    ["", "", "Ac", "Th", "Pa", "U", "Np", "Pu", "Am", "Cm", "Bk", "Cf", "Es", "Fm", "Md", "No", "Lr"],
-]
 
 
 class StatusBar(ttk.Frame):
@@ -24,8 +14,13 @@ class StatusBar(ttk.Frame):
         self._text = ttk.Label(self, text="Ready.", style="Status.TLabel", anchor="w")
         self._text.pack(fill=X)
 
-    def set(self, message: str) -> None:
+    def set(self, message: str, *, announce: bool = False) -> None:
         self._text.configure(text=message)
+        if announce:
+            try:
+                self.winfo_toplevel().bell()
+            except tkinter.TclError:
+                pass
 
 
 class ResultPanel(ttk.Frame):
@@ -93,6 +88,15 @@ class ResultPanel(ttk.Frame):
                 else:
                     display.append(str(cell))
             self._tree.insert("", END, values=tuple(display))
+        children = self._tree.get_children()
+        if children:
+            self._tree.selection_set(children[0])
+            self._tree.focus(children[0])
+
+    def focus_results(self) -> None:
+        """Move keyboard focus to the results table when it has rows."""
+        if self._tree.winfo_ismapped() and self._tree.get_children():
+            self._tree.focus_set()
 
 
 def add_labeled_entry(
@@ -104,6 +108,7 @@ def add_labeled_entry(
     )
     entry = ttk.Entry(parent, width=width)
     entry.grid(row=row, column=1, sticky="ew", pady=(0, 4))
+    attach_field_description(entry, label, hint)
     if hint:
         ttk.Label(parent, text=hint, style="Hint.TLabel", wraplength=420).grid(
             row=row + 1, column=1, sticky="w", pady=(0, PADDING)

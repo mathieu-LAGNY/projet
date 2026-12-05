@@ -42,6 +42,8 @@ Use **Tools → Edit isotopic abundances** to open the periodic-table editor. Cl
 
 After a direct calculation, use **File → Export results** for Excel or PNG, or **View spectrum chart** for the plot.
 
+**Accessibility:** see [docs/accessibility.md](docs/accessibility.md). Use **Help → Accessibility** in the app for shortcuts. Set `MASS_SPEC_A11Y_HIGH_CONTRAST=1` for higher-contrast hint text.
+
 Standalone executable: `uv sync --group build`, then `cd Interface` and `uv run python setup.py build`. The build bundles the `abondances` data folder via `include_files`.
 
 Set `MASS_SPEC_LOG=DEBUG` to see inverse-calculation diagnostic logs on the console.
