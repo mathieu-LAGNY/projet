@@ -10,9 +10,11 @@ import pylab
 from functools import partial
 
 import tkinter
-from tkinter import ttk 
+from tkinter import ttk, CENTER, END
 from tkinter import messagebox
 from tkinter.filedialog import *
+
+from matplotlib.backend_bases import key_press_handler
 from matplotlib.backends.backend_tkagg import (FigureCanvasTkAgg, NavigationToolbar2Tk)
 
 import Main
@@ -20,6 +22,7 @@ from calcul_direct import calculdirect
 from calcul_inverse import problemeinverse
 import xls_management
 import png_management
+from paths import abondances_dir, abondances_file
 
 "-------------------------------------------------------------"
 
@@ -41,7 +44,9 @@ def inf_aff():
     #E         adresse du fichier contenant les abondances relatives
     #Action    Permet l'affichage des valeurs
     #S         none
-    def afficher_document(filename="./../abondances/abondances.txt"):
+    def afficher_document(filename=None):
+        if filename is None:
+            filename = str(abondances_file())
         content = Main.upload_abondances(filename)
         
         def fenetre_atome(abondances,atome):
@@ -103,12 +108,12 @@ def inf_aff():
         for i in range(len(tableau)):
             for j in range(len(tableau[i])):
                 if tableau[i][j] != "":
-                    Button(racine_abondance,text=tableau[i][j],command=partial(fenetre_atome,content,tableau[i][j]), width=2,height=1).grid(row=i, column=j)
+                    tkinter.Button(racine_abondance, text=tableau[i][j], command=partial(fenetre_atome, content, tableau[i][j]), width=2, height=1).grid(row=i, column=j)
 
     #.............................................................................
     
     def changer_document():
-        filename = askopenfilename(initialdir="./../abondances",title="Select file",\
+        filename = askopenfilename(initialdir=str(abondances_dir()), title="Select file",\
                                    filetypes=[('txt files','.txt'),('all files','.*')])
         if filename != ():
             afficher_document(filename)
@@ -118,11 +123,10 @@ def inf_aff():
     #Action    Permet l'enregistrement des nouvelles valeurs dans un fichier texte
     #S         none
     def enregistrer_document():
-        filename = asksaveasfilename(initialdir="./../abondances",title="Select file",\
+        filename = asksaveasfilename(initialdir=str(abondances_dir()), title="Select file",\
                                      filetypes=[('txt files','.txt'),('all files','.*')])
-        fichier = open(filename, "w")
-        fichier.write(txt_abondance.get("1.0",END))
-        fichier.close()
+        if not filename:
+            return
         racine_abondance.destroy()
     #.............................................................................
     
@@ -147,7 +151,7 @@ def inf_aff():
 #S         none   
 def display_diag(result,formule_brute):
     
-    source = Tk()
+    source = tkinter.Tk()
     source.title('Results Chart')
     
     fig, ax = plt.subplots()
@@ -380,10 +384,10 @@ def inverse_tab(racine):
     Fox = tkinter.LabelFrame(Fs1,text='Oxygen enrichment',padx=10,pady=10)
     Fox.grid(row=4,column=1,columnspan=2,padx=10,pady=10)
     
-    text = StringVar()
+    text = tkinter.StringVar()
     
     text.set('You need to specify the number of oxygen of each "type" whose isotopic distributions are sought. For example, if you have an “unenriched” and an “enriched” oxygen, you must put 1 in the list of sought oxygen. If you have two oxygen enriched but possibly differently, you have to put 1.1 in the list of sought orygens. If we have three symmetric carboxyl functions whose two oxygen react differently to enrichment, it is necessary to put 3.3 in the list of sought oxygen.')
-    msg = Message(Fox,textvariable=text, justify=CENTER, width=500)
+    msg = tkinter.Message(Fox, textvariable=text, justify=CENTER, width=500)
     msg.grid(row=1,column=1,columnspan=3)
     
     Lox = tkinter.Label(Fox,text='Number of type of "enriched" oxygen') 
@@ -411,65 +415,38 @@ def inverse_tab(racine):
     Rom.grid(row=1,column=1)
     Roi = tkinter.Radiobutton(F4d,text="Proportion",variable=tri,value=1,indicatoron=0,command=appel_calcul_inverse,width=20)
     Roi.grid(row=2,column=1)
-"-------------------------------------------------------------"
+def main():
+    """Start the mass spectrometer desktop application."""
+    racine0 = tkinter.Tk()
+    racine0.title("Mass Spectrometer")
 
-"""Mise en place du tkinter"""
+    sysdemenu0 = tkinter.Menu(racine0)
+    menu1 = tkinter.Menu(sysdemenu0, tearoff="0")
+    sysdemenu0.add_cascade(label="File", menu=menu1)
 
-######################################################
+    item1 = tkinter.Menu(menu1, tearoff="0")
+    menu1.add_cascade(label="Save as", menu=item1)
+    menu1.add_command(label="See Spectrogram", state="disabled")
+    item1.add_command(label=".xls file", state="disabled")
+    item1.add_command(label=".png file", state="disabled")
 
-### Fenêtre principale ###
-racine0 = tkinter.Tk()
-racine0.title('Mass Spectrometer')
+    menu2 = tkinter.Menu(sysdemenu0, tearoff="0")
+    sysdemenu0.add_cascade(label="Options", menu=menu2)
+    menu2.add_command(label="Information on Isotopes", command=inf_aff)
 
-######################################################
+    racine0.config(menu=sysdemenu0)
 
-# Menu #
+    tab_control = ttk.Notebook(racine0)
+    tab1 = ttk.Frame(tab_control)
+    tab2 = ttk.Frame(tab_control)
+    direct_tab(tab1)
+    inverse_tab(tab2)
+    tab_control.add(tab1, text="Calcul direct")
+    tab_control.add(tab2, text="Calcul inverse")
+    tab_control.grid()
 
-sysdemenu0=tkinter.Menu(racine0) # Creation du systeme de menu
-
-menu1=tkinter.Menu(sysdemenu0, tearoff="0") # Creation du premier menu:
-sysdemenu0.add_cascade(label="File", menu=menu1)
-
-# addition du premier item pour le second menu et leur sous-items associes
-item1=tkinter.Menu(menu1, tearoff="0")
-menu1.add_cascade(label="Save as", menu=item1)
-
-menu1.add_command(label="See Spectrogram", state='disabled')
-
-# addition des sous-items du premier item du second menu et leur commande associee
-item1.add_command(label=".xls file", state='disabled')
-item1.add_command(label=".png file", state='disabled')
-
-menu2=tkinter.Menu(sysdemenu0, tearoff="0") # Creation du second menu
-sysdemenu0.add_cascade(label="Options", menu=menu2)
-
-menu2.add_command(label="Information on Isotopes", command=inf_aff)
-
-racine0.config(menu=sysdemenu0)
-
-######################################################
-
-tabControl = ttk.Notebook(racine0)
-
-tab1 = ttk.Frame(tabControl)
-tab2 = ttk.Frame(tabControl)
-
-direct_tab(tab1)
-inverse_tab(tab2)
-
-tabControl.add(tab1, text='Calcul direct')
-tabControl.add(tab2, text='Calcul inverse')
-
-tabControl.grid() 
-
-######################################################
+    racine0.mainloop()
 
 
-
-"-------------------------------------------------------------"
-
-"""Mise en place du tkinter"""
-
-racine0.mainloop()
-
-"-------------------------------------------------------------"
+if __name__ == "__main__":
+    main()
