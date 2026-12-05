@@ -1,65 +1,59 @@
-# projet
+# Mass spectrometer (isotopic distribution calculator)
 
-Le fichier de code central qui fait tourner le programme est interface.py.
+The GUI entry point is `Interface/interface.py`.
 
-Pour faire une version standalone, j'ai utilisé cx_Freeze avec le fichier setup.py. 
-Pour l'utiliser, il faut lancer la commande "python setup.py build" dans le répertoire Interface. 
-Un dossier "build" se trouvera ensuite dans ce répertoire. 
-Dans le dossier "build", il faudra copier le repertoire "abondances" qui contient un petit fichier texte pour faire fonctionner la version actuelle du programme. 
-Il est nécessaire d'avoir une installation de python avec tout les modules nécessaires pour chaque système d'exploitation pour lequel on souhaite faire une version standalone. Jusqu'ici, seuls une version ubuntu et windows 10 ont été réalisées. 
+## Python libraries
 
+- matplotlib
+- tkinter
+- pylab
+- openpyxl
+- numpy
+- copy, math (standard library)
 
-# Bibliothèques python utilisées
+## Local setup with uv (recommended)
 
-* matplotlib
-* tkinter
-* pylab
-* openpyxl
-* numpy
-* copy
-* math
-
-# Mise en place
-
-## Environnement local avec uv (recommandé)
-
-1. Installez [uv](https://docs.astral.sh/uv/) si nécessaire.
-2. À la racine du dépôt : `uv sync` (crée `.venv` et installe les dépendances de `pyproject.toml`).
-3. Lancez l’interface depuis le dossier `Interface` (les chemins relatifs vers `abondances/` le supposent) :
+1. Install [uv](https://docs.astral.sh/uv/) if needed.
+2. At the repository root, run `uv sync` to create `.venv` and install dependencies from `pyproject.toml`.
+3. Start the application:
 
 ```bash
 uv run python Interface/interface.py
 ```
 
-Les fichiers `abondances/` et `spectrum_list.txt` sont résolus depuis la racine du dépôt. Vous n’avez plus besoin de lancer le programme depuis `Interface/`.
+The `abondances/` data folder and `spectrum_list.txt` resolve from the repository root. You do not need to run the program from `Interface/`.
 
-Tests :
+Tests:
 
 ```bash
 uv sync --group dev
 uv run pytest
 ```
 
-Dépendances pip gérées par le projet : `matplotlib`, `numpy`, `openpyxl`. `tkinter` et la bibliothèque standard (`math`, `copy`, etc.) viennent avec Python.
+Managed pip dependencies: `matplotlib`, `numpy`, `openpyxl`. `tkinter` and the standard library come with your Python build.
 
-Dans **Options → Information on Isotopes**, modifiez un élément puis **Validate**. Le fichier courant est enregistré (menu **File → Save as** pour un autre emplacement).
+In **Options → Information on Isotopes**, edit an element and click **Validate** to save the current file. Use **File → Save as** in that window for another path.
 
-Pour construire un exécutable standalone : `uv sync --group build`, puis `uv run python setup.py build` dans `Interface`.
+Standalone executable: `uv sync --group build`, then `uv run python setup.py build` in `Interface/`. Copy the `abondances` folder next to the built binary.
 
-## Installation manuelle (historique)
+For cx_Freeze, run `python setup.py build` inside `Interface/`. A `build/` folder appears there. Copy `abondances/` into the bundle so the default data file is available.
 
-Une installation Python 3.10 ou plus récente avec les modules listés ci-dessus reste possible. Lancez `interface.py` depuis le dossier `Interface`.
+## Manual setup (legacy)
 
-# Structure
+Python 3.10 or newer with the libraries above also works. Run `interface.py` from `Interface/` if you do not use the path helpers at the repo root.
 
-Le dossier `abondances` contient le fichier des abondances naturelles. Le dossier `Interface` contient tout le code. Les nom des fichiers python sont explicites. Le fichier texte TO DO.txt contient mes petites notes prises pendant les réunions.
+## Project layout
 
-# Pour le futur
+- `abondances/` — natural isotopic abundances (`abondances.txt`)
+- `Interface/` — application code (`interface.py`, `Main.py`, `calcul_direct.py`, `calcul_inverse.py`, …)
+- `TODO.txt` — meeting notes and follow-ups
 
-Pour ajouter des oxygènes suplémentaires, je pense qu'il faudrait les ajouter dans le fichier des abondances naturelles avec une abondance de 0.0 pour faciliter la vie des utilisateurs, cependant, toutes les opérations relatives à ce fichier telles que l'importation, l'utilisation des données qu'il contient, à la fois dans l'interface et dans les calculs doivent être revues pour s'assurer que cela ne procure aucun trouble.
+## Future work
 
-Pour le calcul inverse, je pense qu'il pourrait être judicieux de faire une liste à puces contenant tout les choix possibles, et de modifier la transmission au calcul en accordance.
+To add extra oxygen sites with 0% abundance in the data file, review import, UI, and calculation paths so zero-weight isotopes do not break the pipeline.
 
-# Enfin
+For inverse calculation, a bullet list of all valid oxygen specifications in the UI would make input clearer.
 
-En cas de problème ou de doute, n'hésitez pas à me contacter par mail : m.lagny@laposte.net
+## Contact
+
+Questions: m.lagny@laposte.net

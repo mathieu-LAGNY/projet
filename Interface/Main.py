@@ -1,14 +1,9 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""
-Created on Thu May 14 12:39:15 2020
-
-@author: mathieu
-"""
-#import time
+"""Isotopic abundances, formula parsing, and measured spectrum loading."""
 from copy import deepcopy
 
-from paths import abondances_file, default_spectrum_file
+from paths import abundances_file, default_spectrum_file
 
 from abondances_io import (
     apply_element_edits,
@@ -17,207 +12,171 @@ from abondances_io import (
     save_catalog,
 )
 
-"-------------------------------------------------------------"
 
-"""Récupération des informations du document table"""
+def strip_uncertainty(text: str) -> float:
+    """Parse a numeric string and drop trailing uncertainty in parentheses."""
+    for index, char in enumerate(text):
+        if char == "(":
+            return float(text[:index])
+    return float(text)
 
 
-#.............................................................................
-#E         chaine, variable de type '35.967545106(29)'
-#Action    Permet d'enlever les parenthèses contenant l'incertitude
-#S         La valeur de la chaine en float 35.967545106
-def enlever_incertitudes(chaine):
-    i = 0
-    for caractere in chaine:
-        if caractere == "(":
-            return float(chaine[:i])
-        else:
-            i += 1
-    return float(chaine)
-#.............................................................................
+# Backward-compatible alias used by older code paths.
+enlever_incertitudes = strip_uncertainty
 
-#.............................................................................
-#E         v, variable quelconque de type quelconque.
-#Action    Permet de vérifier si une variable est un entier.
-#S         True si v est un entier, False sinon.
-def is_number(v):
-    try :
-        var = int(v)
+
+def is_number(value) -> bool:
+    """Return True if value can be parsed as an integer."""
+    try:
+        int(value)
         return True
-    except :
+    except (TypeError, ValueError):
         return False
-#.............................................................................
 
-#.............................................................................
-#E         filename,  le nom du fichier contenant les abondances.
-#Action    Permet de récupérer les valeurs des abondances isotopiques depuis un fichier texte
-#S         abondances,  un dictionnaire dont les indices sont les symboles chimiques des atomes
-def upload_abondances(filename=None):
+
+def upload_abundances(filename=None):
+    """Load isotopic abundances and normalize each element (dominant isotope = 100)."""
     if filename is None:
-        filename = str(abondances_file())
+        filename = str(abundances_file())
     return calc_dict_from_catalog(load_catalog(filename))
 
 
-def load_abondances_bundle(filename=None):
+# Deprecated French name.
+upload_abondances = upload_abundances
+
+
+def load_abundances_bundle(filename=None):
+    """Return (file catalog, calculation dictionary) for the abundances file."""
     if filename is None:
-        filename = str(abondances_file())
+        filename = str(abundances_file())
     catalog = load_catalog(filename)
     return catalog, calc_dict_from_catalog(catalog)
 
 
-def save_abondances_bundle(catalog, content, filename):
+def save_abundances_bundle(catalog, content, filename):
+    """Write abundances to disk using the on-disk catalog layout."""
     save_catalog(catalog, content, filename)
-#.............................................................................
 
-"-------------------------------------------------------------"
 
-"""Fonctions de lecture d'une formule brute"""
-       
-#.............................................................................
-#E         fb, la formule brute à traiter, abondances, un dictionnaire contenant les abondances
-#Action    Permet d'analyser la formule brute et de connaître les atomes utilisés ainsi que leurs nombres.
-#S         tableau de couples ["Symbole chimique", nombre d'atomes]
-def lecture_FB(fb, abondances=None):
-    if abondances is None:
-        abondances = upload_abondances()  
-    if (fb != ""):
-        tab = list(fb)
-        i = 0
-        molecule = []
-        while (i != len(tab)):
-            if  fb[i].isupper():
-                j = i + 1
-                if i + 1 == len(tab) or fb[i+1].isupper():
-                    molecule.append([abondances[fb[i]],1])
-                    i += 1
-                elif is_number(fb[i+1]):
-                    nombre = ""
-                    while is_number(fb[j]):
-                        nombre += fb[j]
-                        j += 1
-                        if j >= len(tab):
+save_abondances_bundle = save_abundances_bundle
+
+
+def read_formula(formula, abundances=None):
+    """Parse a molecular formula into [[isotope_table], atom_count], ..."""
+    if abundances is None:
+        abundances = upload_abundances()
+    if formula == "":
+        return None
+    chars = list(formula)
+    index = 0
+    molecule = []
+    while index != len(chars):
+        if formula[index].isupper():
+            next_index = index + 1
+            if index + 1 == len(formula) or formula[index + 1].isupper():
+                molecule.append([abundances[formula[index]], 1])
+                index += 1
+            elif is_number(formula[index + 1]):
+                count_text = ""
+                while is_number(formula[next_index]):
+                    count_text += formula[next_index]
+                    next_index += 1
+                    if next_index >= len(formula):
+                        break
+                molecule.append([abundances[formula[index]], int(count_text)])
+
+            elif formula[index + 1].islower():
+                next_index += 1
+                symbol = formula[index] + formula[index + 1]
+                if formula[index + 2].isupper():
+                    molecule.append([abundances[symbol], 1])
+                elif is_number(formula[index + 2]):
+                    count_text = ""
+                    while is_number(formula[next_index]):
+                        count_text += formula[next_index]
+                        next_index += 1
+                        if next_index >= len(formula):
                             break
-                    molecule.append([abondances[fb[i]],int(nombre)])
-                    
-                elif fb[i+1].islower():
-                    j += 1
-                    if fb[i+2].isupper():
-                        molecule.append([abondances[fb[i]+fb[i+1]],1])
-                    elif is_number(fb[i+2]):
-                        nombre = ""
-                        while is_number(fb[j]):
-                            nombre += fb[j]
-                            j += 1
-                            if j >= len(tab):
-                                break
-                        molecule.append([abondances[fb[i]+fb[i+1]],int(nombre)])
-            i = j
-        return molecule
-#.............................................................................
+                    molecule.append([abundances[symbol], int(count_text)])
+        index = next_index
+    return molecule
 
-"-------------------------------------------------------------"
 
-"""Algorithme de tri pour la liste des résultats"""
+def insertion_sort(result, sort_column_index):
+    """Sort peaks in descending order on column sort_column_index."""
+    sorted_result = deepcopy(result)
+    length = len(result)
 
-#.............................................................................
-#E         result, la liste de tout les résultats
-#          t, la variable qui détermine le tri
-#Action    Permet de trier les résultats finaux dans l'ordre décroissant
-#S         new_result, la liste triée de tout les résultats
-def triInsert(result,t):
-    
-    new_result = deepcopy(result)
-    n = len(result)
-
-    for i in range (1,n):
-        x = new_result[i]
+    for i in range(1, length):
+        current = sorted_result[i]
         j = i
-        while ((j > 0) and new_result[j-1][t] > x[t]):
-            new_result[j] = new_result[j-1]
-            j = j-1
-        new_result[j] = x
+        while (j > 0) and sorted_result[j - 1][sort_column_index] > current[sort_column_index]:
+            sorted_result[j] = sorted_result[j - 1]
+            j = j - 1
+        sorted_result[j] = current
 
-    return new_result
-#.............................................................................
+    return sorted_result
 
-#.............................................................................
-#E         result, la liste de tout les résultats
-#Action    Passer d'une liste où la valeur la plus élevée est 100 à une liste où le total est 100
-#S         la liste traitée de tout les résultats
-def relatif_to_total(result):
-    total = 0.
-    for ligne in result:
-        total += ligne[1]
-    for ligne in result:
-        ligne[1] = 100*ligne[1]/total
+
+# Backward-compatible alias.
+tri_insert = insertion_sort
+
+
+def relative_to_total(result):
+    """Scale abundances so they sum to 100."""
+    total = 0.0
+    for row in result:
+        total += row[1]
+    for row in result:
+        row[1] = 100 * row[1] / total
     return result
-#.............................................................................
 
-#.............................................................................
-#E         result, la liste de tout les résultats
-#Action    Passer d'une liste où le total est 100 à une liste où la valeur la plus élevée est 100 
-#S         liste traitée de tout les résultats
-def total_to_relatif(result):
-    maxi = 0.
-    for ligne in result:
-        if ligne[1] > maxi:
-            maxi = ligne[1]
-    for ligne in result:
-        ligne[1] = 100*ligne[1]/maxi
+
+def total_to_relative(result):
+    """Scale abundances so the largest value is 100."""
+    maximum = 0.0
+    for row in result:
+        if row[1] > maximum:
+            maximum = row[1]
+    for row in result:
+        row[1] = 100 * row[1] / maximum
     return result
-#.............................................................................
 
 
-"-------------------------------------------------------------"
+def convert_scientific_notation(text: str) -> float:
+    """Parse floats such as 2.911e3."""
+    for index, char in enumerate(text):
+        if char == "e":
+            return float(text[:index]) * (10 ** float(text[index + 1]))
+    return float(text)
 
-"""Récupération des informations du spectre"""
 
-#.............................................................................
-#E         chaine, variable de type '2.911e3'
-#Action    Permet de transformer en float en prenant en compte la puissance de 10
-#S         La valeur de la chaine en float 2911
-def convertir_puissances(chaine):
-    i = 0
-    for caractere in chaine:
-        if caractere == "e":
-            return float(chaine[:i])*(10**float(chaine[i+1]))
-        else:
-            i += 1
-    return float(chaine)
-#.............................................................................
+# Backward-compatible alias.
+convert_power = convert_scientific_notation
 
-#.............................................................................
-#E         filename,  le nom du fichier contenant le spectre.
-#Action    Permet de récupérer les valeurs zommée d'un spectre depuis un fichier texte
-#S         abondances,  un dictionnaire dont les indices sont les symboles chimiques des atomes
+
 def upload_spectrum(filename=None):
+    """Load the zoomed region from an exported spectrum text file."""
     if filename is None:
         filename = str(default_spectrum_file())
     try:
-        with open(filename, encoding='utf-16') as f:
-            tableau = f.read()
-    except:
-        with open(filename, "r") as f:
-            tableau = f.read()
-    f.close()
-    tableau = tableau.split("\n")[3:]
+        with open(filename, encoding="utf-16") as handle:
+            raw_text = handle.read()
+    except OSError:
+        with open(filename, "r", encoding="utf-8") as handle:
+            raw_text = handle.read()
 
-    # On enlève d'abord tous les espaces
-    for i in range(len(tableau)):
-        ligne = tableau[i].split("\t")
-        nouvelle_ligne = []
-        for case in ligne:
-            if case != '':
-                nouvelle_ligne.append(case)
-        tableau[i] = [convertir_puissances(x) for x in nouvelle_ligne]
+    rows = raw_text.split("\n")[3:]
 
-    # Puis on récupère la zone zoomée
-    i = 0
-    while i < len(tableau):
-        if len(tableau[i]) == 4:
-            tableau[i] = tableau[i][2:]
-            i += 1
+    for i, line in enumerate(rows):
+        cells = [cell for cell in line.split("\t") if cell != ""]
+        rows[i] = [convert_scientific_notation(cell) for cell in cells]
+
+    index = 0
+    while index < len(rows):
+        if len(rows[index]) == 4:
+            rows[index] = rows[index][2:]
+            index += 1
         else:
-            del tableau[i]
-    return tableau
-#.............................................................................
+            del rows[index]
+    return rows

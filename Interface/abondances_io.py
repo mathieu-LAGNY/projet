@@ -17,11 +17,11 @@ class IsotopeRecord:
     is_placeholder: bool = False
 
 
-def _enlever_incertitudes(chaine: str) -> float:
-    for index, caractere in enumerate(chaine):
-        if caractere == "(":
-            return float(chaine[:index])
-    return float(chaine)
+def _strip_uncertainty(text: str) -> float:
+    for index, char in enumerate(text):
+        if char == "(":
+            return float(text[:index])
+    return float(text)
 
 
 def _symbol_from_isotope_name(name: str) -> str:
@@ -58,8 +58,8 @@ def load_catalog(filename: str | Path) -> list[IsotopeRecord]:
 
             if len(parts) == 4:
                 current_symbol = _symbol_from_isotope_name(parts[1])
-                mass_value = _enlever_incertitudes(parts[2])
-                abundance_value = _enlever_incertitudes(parts[3])
+                mass_value = _strip_uncertainty(parts[2])
+                abundance_value = _strip_uncertainty(parts[3])
                 records.append(
                     IsotopeRecord(
                         atomic_number=parts[0],
@@ -74,8 +74,8 @@ def load_catalog(filename: str | Path) -> list[IsotopeRecord]:
                 continue
 
             if len(parts) == 3:
-                mass_value = _enlever_incertitudes(parts[1])
-                abundance_value = _enlever_incertitudes(parts[2])
+                mass_value = _strip_uncertainty(parts[1])
+                abundance_value = _strip_uncertainty(parts[2])
                 records.append(
                     IsotopeRecord(
                         atomic_number="",
@@ -137,7 +137,7 @@ def _file_percents_for_symbol(
     isotopes = content_calc.get(symbol, [])
     if not isotopes:
         return {}
-    normalized = Main.relatif_to_total(deepcopy(isotopes))
+    normalized = Main.relative_to_total(deepcopy(isotopes))
     return {pair[0]: pair[1] for pair in normalized}
 
 
@@ -200,4 +200,4 @@ def apply_element_edits(
     ]
     import Main
 
-    content_calc[symbol] = Main.total_to_relatif(pairs)
+    content_calc[symbol] = Main.total_to_relative(pairs)

@@ -1,0 +1,49 @@
+MISCELLANEOUS NOTES:
+
+Resolution:
+Intensity: ratio of a peak height to the most probable peak.
+
+Sensitivity thresholds change peak heights.
+Calculation sensitivity and display sensitivity may differ.
+Merge molecules whose masses are very close.
+Trace molecules.
+Lowering sensitivity (better sensitivity) changes results.
+If program sensitivity is too high, results can be wrong.
+
+The calculation can use full precision.
+Then peaks closer than the resolution are merged and intensities are added.
+When peaks are close, it is unclear if they are the same species.
+Resolution threshold may differ from the distance between peaks.
+A peak may be built from many weak sub-peaks.
+Should separation be 3 or 4 nucleons above the minimum resolution?
+
+TO CHECK:
+
+Same number of significant figures everywhere.
+
+Resolution level that separates peaks 2 or 3 nucleons apart.
+
+DONE:
+
+Rename: Probability -> relative intensity.
+
+Sort from highest to lowest.
+
+Import only the zoomed part of the spectrum.
+
+For Alain: distinguish two oxygens (3=*2 or 4).
+
+Tabs: direct and inverse calculation.
+
+Abundances: verify values.
+
+Show mass spectrum as a chart.
+Hand on the mass axis.
+Ascending order instead of descending.
+
+Export to .png.
+Trim numeric export values.
+
+Abundances:
+- Periodic table UI
+- Isotope fractions sum to 100%

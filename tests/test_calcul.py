@@ -2,12 +2,12 @@
 import Main
 from calcul_direct import calculdirect
 from calcul_inverse import problemeinverse
-from paths import abondances_file
+from paths import abundances_file
 
 
 def _water_molecule():
-    abundances = Main.upload_abondances(str(abondances_file()))
-    return Main.lecture_FB("H2O", abundances)
+    abundances = Main.upload_abundances(str(abundances_file()))
+    return Main.read_formula("H2O", abundances)
 
 
 def test_calculdirect_water_returns_normalized_peaks():

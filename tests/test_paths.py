@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from paths import REPO_ROOT, abondances_file, default_spectrum_file
+from paths import REPO_ROOT, abundances_file, default_spectrum_file
 
 
 def test_repo_root_contains_interface_and_abondances():
@@ -9,5 +9,5 @@ def test_repo_root_contains_interface_and_abondances():
 
 
 def test_default_paths_under_repo_root():
-    assert abondances_file().parent == REPO_ROOT / "abondances"
+    assert abundances_file().parent == REPO_ROOT / "abondances"
     assert default_spectrum_file().parent == REPO_ROOT
