@@ -10,6 +10,13 @@ from copy import deepcopy
 
 from paths import abondances_file, default_spectrum_file
 
+from abondances_io import (
+    apply_element_edits,
+    calc_dict_from_catalog,
+    load_catalog,
+    save_catalog,
+)
+
 "-------------------------------------------------------------"
 
 """Récupération des informations du document table"""
@@ -48,55 +55,18 @@ def is_number(v):
 def upload_abondances(filename=None):
     if filename is None:
         filename = str(abondances_file())
-    table = open(filename, "r")
-    tableau = table.read().split("\n")
-    abondances = {}
+    return calc_dict_from_catalog(load_catalog(filename))
 
-    # On enlève d'abord tous les espaces
-    for i in range(len(tableau)):
-        ligne = tableau[i].split(" ")
-        nouvelle_ligne = []
-        for case in ligne:
-            if case != '':
-                nouvelle_ligne.append(case)
-        tableau[i] = nouvelle_ligne
-    
-    # Puis remplit  le dictionnaire avec les couples masse  abondance
-    symbole = ""
-    tableau_couples = []
-    for i in range(len(tableau)):
-        ligne = tableau[i]
-        if len(ligne) == 4:  # Il s'agit d'un nouvel élément
-            if i != 0: # Si on n'est pas sur la première ligne
-                abondances[symbole] = tableau_couples # On ajoute le tableau de l'élément précédent
-                tableau_couples = []
-            for j in range(len(ligne[1])): # On récupère le symbole
-                if not is_number(ligne[1][j]):
-                    symbole = ligne[1][j:]
-                    break
 
-            masse = enlever_incertitudes(ligne[2])
-            abondance = enlever_incertitudes(ligne[3])
-            tableau_couples.append([masse,abondance]) # On ajoute la ligne dans le tableau
-        elif  len(ligne) == 2: # Il s'agit d'un élément inexistant naturellement
-            abondances[ligne[1]] = []          
-        else: # Il s'agit d'une nouvelle ligne de l'élément actuel
-            masse = enlever_incertitudes(ligne[1])
-            abondance = enlever_incertitudes(ligne[2])
-            tableau_couples.append([masse,abondance]) # On ajoute la ligne dans le tableau
-    
-    # On utilise le produit en croix pour avoir les abondances dans le bon format pour le calcul
-    for atome in abondances.keys():
-        tableau_couples = abondances[atome]
-        abondance_max = 0.
-        for couple in tableau_couples:
-            if couple[1] > abondance_max:
-                abondance_max = couple[1]
-        for couple in tableau_couples:
-            couple[1] = 100*couple[1]/abondance_max
-            
-    table.close()
-    return abondances
+def load_abondances_bundle(filename=None):
+    if filename is None:
+        filename = str(abondances_file())
+    catalog = load_catalog(filename)
+    return catalog, calc_dict_from_catalog(catalog)
+
+
+def save_abondances_bundle(catalog, content, filename):
+    save_catalog(catalog, content, filename)
 #.............................................................................
 
 "-------------------------------------------------------------"
