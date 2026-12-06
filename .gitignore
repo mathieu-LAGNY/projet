@@ -2,5 +2,12 @@
 __pycache__/
 *.py[cod]
 *$py.class
-Interface/build/
 .idea/
+
+# PyInstaller / local builds
+Interface/build/
+Interface/dist/
+*.egg-info/
+
+# Smoke output from packaging checks
+smoke.txt

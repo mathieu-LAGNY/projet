@@ -1,71 +1,55 @@
 # Mass spectrometer (isotopic distribution calculator)
 
-The GUI entry point is `Interface/interface.py`.
+Desktop GUI for direct and inverse isotopic distribution calculations.
 
-## Python libraries
-
-- matplotlib
-- tkinter
-- pylab
-- openpyxl
-- numpy
-- copy, math (standard library)
-
-## Local setup with uv (recommended)
-
-1. Install [uv](https://docs.astral.sh/uv/) if needed.
-2. At the repository root, run `uv sync` to create `.venv` and install dependencies from `pyproject.toml`.
-3. Start the application:
-
-```bash
-uv run python Interface/interface.py
-```
-
-Or:
-
-```bash
-uv run python run_app.py
-```
-
-The `abondances/` data folder and `spectrum_list.txt` resolve from the repository root. You do not need to run the program from `Interface/`.
-
-Tests:
+## Quick start
 
 ```bash
 uv sync --group dev
+uv run python run_app.py
+```
+
+Or: `uv run python Interface/interface.py` (with `Interface/` on `PYTHONPATH`, as pytest does).
+
+Data files `abondances/` and `spectrum_list.txt` live at the repository root.
+
+## Tests
+
+```bash
 uv run pytest
 ```
 
-Managed pip dependencies: `matplotlib`, `numpy`, `openpyxl`. `tkinter` and the standard library come with your Python build.
+## Features (UI)
 
-Use **Tools → Edit isotopic abundances** to open the periodic-table editor. Click an element, edit values, and click **Validate** to save. That window also has **Open**, **Save**, and **Save as** for the abundances file.
+- **Tools → Edit isotopic abundances** — periodic table editor (Open / Save / Save as).
+- **File → Export results** — Excel or PNG after a direct calculation.
+- **Help → Accessibility** — keyboard shortcuts; see [docs/accessibility.md](docs/accessibility.md).
 
-After a direct calculation, use **File → Export results** for Excel or PNG, or **View spectrum chart** for the plot.
+Environment: `MASS_SPEC_LOG=DEBUG` for console logs; `MASS_SPEC_A11Y_HIGH_CONTRAST=1` for higher-contrast hints.
 
-**Accessibility:** see [docs/accessibility.md](docs/accessibility.md). Use **Help → Accessibility** in the app for shortcuts. Set `MASS_SPEC_A11Y_HIGH_CONTRAST=1` for higher-contrast hint text.
+## Windows `.exe`
 
-Standalone executable: `uv sync --group build`, then `cd Interface` and `uv run python setup.py build`. The build bundles the `abondances` data folder via `include_files`.
+```bash
+uv sync --group build
+cd Interface
+uv run python build_exe.py
+```
 
-Set `MASS_SPEC_LOG=DEBUG` to see inverse-calculation diagnostic logs on the console.
+Ship `Interface/dist/interface.exe`. Details: [docs/packaging.md](docs/packaging.md).
 
-For cx_Freeze, run `python setup.py build` inside `Interface/`. A `build/` folder appears there. Copy `abondances/` into the bundle so the default data file is available.
+## Layout
 
-## Manual setup (legacy)
+| Path | Role |
+|------|------|
+| `Interface/` | Application code (`interface.py`, `Main.py`, `calcul_*.py`, UI helpers) |
+| `abondances/` | Natural isotopic abundances (`abondances.txt`) |
+| `spectrum_list.txt` | Default measured spectrum for inverse mode |
+| `tests/` | pytest suite |
+| `docs/` | Accessibility and packaging notes |
+| `TODO.txt` | Follow-ups |
 
-Python 3.10 or newer with the libraries above also works. Run `interface.py` from `Interface/` if you do not use the path helpers at the repo root.
-
-## Project layout
-
-- `abondances/` — natural isotopic abundances (`abondances.txt`)
-- `Interface/` — application code (`interface.py`, `Main.py`, `calcul_direct.py`, `calcul_inverse.py`, …)
-- `TODO.txt` — meeting notes and follow-ups
-
-## Future work
-
-To add extra oxygen sites with 0% abundance in the data file, review import, UI, and calculation paths so zero-weight isotopes do not break the pipeline.
-
-For inverse calculation, a bullet list of all valid oxygen specifications in the UI would make input clearer.
+Calculation cores `calcul_direct.py` and `calcul_inverse.py` keep legacy French comments by project convention.
 
 ## Contact
 
-Questions: m.lagny@laposte.net
+m.lagny@laposte.net

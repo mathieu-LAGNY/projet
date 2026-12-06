@@ -12,7 +12,7 @@ dependencies = [
 
 [dependency-groups]
 build = [
-    "cx-freeze>=7.0",
+    "pyinstaller>=6.0",
 ]
 dev = [
     "pytest>=8.0",

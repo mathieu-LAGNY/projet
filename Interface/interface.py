@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """Tkinter GUI for direct and inverse mass spectrum calculations."""
+import os
+import sys
 from functools import partial
+from pathlib import Path
 
 import tkinter
-from tkinter import CENTER, END, BOTH, N, S, W, E, NW, filedialog, messagebox, ttk, RIGHT, LEFT
+from tkinter import END, BOTH, W, E, NW, filedialog, messagebox, ttk, RIGHT, LEFT
 
 from matplotlib.backend_bases import key_press_handler
 from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg, NavigationToolbar2Tk
@@ -15,7 +18,15 @@ import xls_management
 from calcul_direct import calculdirect
 from calcul_inverse import problemeinverse
 from app_logging import configure_logging
-from paths import abundances_dir, abundances_file, default_spectrum_file, repo_root
+from paths import (
+    abundances_dir,
+    abundances_file,
+    default_spectrum_file,
+    ensure_writable_bundled_data,
+    is_frozen,
+    is_onefile_bundle,
+    repo_root,
+)
 from periodic_data import PERIODIC_TABLE
 from ui_accessibility import (
     add_menu_cascade,
@@ -696,9 +707,32 @@ def inverse_tab(parent, status_bar: StatusBar | None = None):
     bind_run_shortcuts(form, run_inverse_calculation)
 
 
+def _run_packaging_smoke_check() -> None:
+    """Write path checks and exit when MASS_SPEC_SMOKE=1 (frozen build verification)."""
+    if os.environ.get("MASS_SPEC_SMOKE") != "1":
+        return
+    lines = [
+        f"frozen={is_frozen()}",
+        f"onefile={is_onefile_bundle()}",
+        f"root={repo_root()}",
+        f"abundances_exists={abundances_file().is_file()}",
+        f"spectrum_exists={default_spectrum_file().is_file()}",
+    ]
+    report = "\n".join(lines) + "\n"
+    smoke_out = os.environ.get("MASS_SPEC_SMOKE_OUT")
+    if smoke_out:
+        Path(smoke_out).write_text(report, encoding="utf-8")
+    else:
+        print(report, end="")
+    ok = abundances_file().is_file()
+    sys.exit(0 if ok else 2)
+
+
 def main():
     """Start the mass spectrometer desktop application."""
     configure_logging()
+    ensure_writable_bundled_data()
+    _run_packaging_smoke_check()
     root = tkinter.Tk()
     root.title("Mass Spectrometer — Isotopic distribution")
     root.minsize(960, 640)
