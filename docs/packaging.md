@@ -30,3 +30,23 @@ Expect `frozen=True` and `abundances_exists=True`.
 ## Development paths
 
 `paths.application_root()` uses the repository root when you run from source. In a frozen run it uses the folder that contains `interface.exe`.
+
+## GitHub Releases
+
+Pushing a **version tag** triggers [`.github/workflows/release.yml`](../.github/workflows/release.yml):
+
+1. pytest on Windows  
+2. Build `interface.exe` and run the smoke check  
+3. Publish a GitHub Release with the `.exe` and a **`.zip`** (`README.txt` inside)
+
+Align the tag with `version` in `pyproject.toml` (for example tag `v0.5.0` and version `0.5.0`).
+
+```bash
+git push origin master
+git tag v0.5.0
+git push origin v0.5.0
+```
+
+Downloads appear under **Releases** on GitHub. The workflow does not run on ordinary pushes to `master`.
+
+You can also run **Release** manually from the Actions tab (`workflow_dispatch`) and enter the tag name, as long as that tag points at the checked-out commit.

@@ -37,6 +37,8 @@ uv run python build_exe.py
 
 Ship `Interface/dist/interface.exe`. Details: [docs/packaging.md](docs/packaging.md).
 
+Official builds: push a tag `v0.5.0` (match `pyproject.toml` version) to create a [GitHub Release](https://docs.github.com/en/repositories/releasing-projects-on-github/managing-releases-in-a-repository) with the Windows exe and zip.
+
 ## Layout
 
 | Path | Role |

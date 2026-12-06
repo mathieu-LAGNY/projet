@@ -1,0 +1,94 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+  workflow_dispatch:
+    inputs:
+      tag_name:
+        description: "Release tag to publish (e.g. v0.5.0); must exist on this commit"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  release-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Resolve version tag
+        id: version
+        shell: pwsh
+        run: |
+          if ("${{ github.event_name }}" -eq "workflow_dispatch") {
+            $tag = "${{ github.event.inputs.tag_name }}"
+          } else {
+            $tag = "${{ github.ref_name }}"
+          }
+          if ($tag -notmatch '^v\d+\.\d+\.\d+') {
+            throw "Tag must look like v0.5.0 (got: $tag)"
+          }
+          "tag=$tag" >> $env:GITHUB_OUTPUT
+          "version=$($tag.Substring(1))" >> $env:GITHUB_OUTPUT
+
+      - uses: ./.github/actions/windows-exe-build
+        with:
+          run-tests: "true"
+
+      - name: Package release zip
+        shell: pwsh
+        run: |
+          $version = "${{ steps.version.outputs.version }}"
+          $staging = Join-Path $env:RUNNER_TEMP "release-pack"
+          New-Item -ItemType Directory -Path $staging -Force | Out-Null
+          Copy-Item Interface/dist/interface.exe $staging
+          @"
+          Mass Spectrometer $version — Windows x64
+
+          Run interface.exe. On first start, default abundances and spectrum data
+          are copied next to the exe when missing.
+
+          Windows may show SmartScreen for an unsigned app. Use More info → Run
+          anyway if you trust this build.
+
+          Source: ${{ github.server_url }}/${{ github.repository }}/releases/tag/${{ steps.version.outputs.tag }}
+          "@ | Set-Content -Path (Join-Path $staging "README.txt") -Encoding utf8
+          $zipName = "mass-spectrometer-$version-windows-x64.zip"
+          $zipPath = Join-Path $env:RUNNER_TEMP $zipName
+          Compress-Archive -Path (Join-Path $staging "*") -DestinationPath $zipPath -Force
+          "zip_path=$zipPath" >> $env:GITHUB_OUTPUT
+          "zip_name=$zipName" >> $env:GITHUB_OUTPUT
+        id: pack
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.version.outputs.tag }}
+          target_commitish: ${{ github.sha }}
+          name: Mass Spectrometer ${{ steps.version.outputs.version }}
+          generate_release_notes: true
+          body: |
+            ## Windows x64
+
+            Download **`${{ steps.pack.outputs.zip_name }}`** or **`interface.exe`** below.
+
+            - Run `interface.exe`. Data files are created beside the exe on first run when needed.
+            - Requires Windows 10 or later (64-bit).
+            - Executable is **not code-signed**; SmartScreen may prompt once.
+
+            Build from tag `${{ steps.version.outputs.tag }}` on commit ${{ github.sha }}.
+          files: |
+            ${{ steps.pack.outputs.zip_path }}
+            Interface/dist/interface.exe
+          draft: false
+          prerelease: false
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
