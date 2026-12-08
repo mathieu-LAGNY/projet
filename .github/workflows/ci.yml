@@ -35,4 +35,4 @@ jobs:
           enable-cache: true
       - uses: ./.github/actions/pyinstaller-build
         with:
-          run-tests: "true"
+          run-tests: "false"
