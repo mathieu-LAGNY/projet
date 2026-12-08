@@ -39,6 +39,12 @@ On Windows the output is `Interface/dist/interface.exe`. On Linux and macOS it i
 
 Official builds: push a tag `v0.5.0` (match `pyproject.toml` version) to create a [GitHub Release](https://docs.github.com/en/repositories/releasing-projects-on-github/managing-releases-in-a-repository) with Windows, Linux, and macOS (arm64) zips and binaries.
 
+## Maintenance
+
+- **Dependencies:** run `uv lock --upgrade` (or upgrade named packages), then `uv sync --group dev` and `uv run pytest`.
+- **GitHub Actions:** Dependabot opens monthly PRs for Actions and Python deps. Merge when CI is green.
+- **Releases:** bump `version` in `pyproject.toml`, commit, tag `v<version>`, and push the tag to build new binaries.
+
 ## Layout
 
 | Path | Role |
@@ -47,6 +53,7 @@ Official builds: push a tag `v0.5.0` (match `pyproject.toml` version) to create 
 | `abondances/` | Natural isotopic abundances (`abondances.txt`) |
 | `spectrum_list.txt` | Default measured spectrum for inverse mode |
 | `tests/` | pytest suite |
+| `scripts/` | Release packaging helpers (CI) |
 | `docs/` | Accessibility and packaging notes |
 | `TODO.txt` | Follow-ups |
 
