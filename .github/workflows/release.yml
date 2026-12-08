@@ -15,8 +15,18 @@ permissions:
   contents: write
 
 jobs:
-  release-windows:
-    runs-on: windows-latest
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: windows-latest
+            platform_id: windows-x64
+          - runner: ubuntu-latest
+            platform_id: linux-x64
+          - runner: macos-latest
+            platform_id: macos-arm64
+    runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v4
 
@@ -26,47 +36,87 @@ jobs:
 
       - name: Resolve version tag
         id: version
-        shell: pwsh
+        shell: bash
         run: |
-          if ("${{ github.event_name }}" -eq "workflow_dispatch") {
-            $tag = "${{ github.event.inputs.tag_name }}"
-          } else {
-            $tag = "${{ github.ref_name }}"
-          }
-          if ($tag -notmatch '^v\d+\.\d+\.\d+') {
-            throw "Tag must look like v0.5.0 (got: $tag)"
-          }
-          "tag=$tag" >> $env:GITHUB_OUTPUT
-          "version=$($tag.Substring(1))" >> $env:GITHUB_OUTPUT
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            tag="${{ github.event.inputs.tag_name }}"
+          else
+            tag="${{ github.ref_name }}"
+          fi
+          if ! echo "$tag" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+'; then
+            echo "Tag must look like v0.5.0 (got: $tag)" >&2
+            exit 1
+          fi
+          version="${tag#v}"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
 
-      - uses: ./.github/actions/windows-exe-build
+      - uses: ./.github/actions/pyinstaller-build
         with:
           run-tests: "true"
 
       - name: Package release zip
-        shell: pwsh
-        run: |
-          $version = "${{ steps.version.outputs.version }}"
-          $staging = Join-Path $env:RUNNER_TEMP "release-pack"
-          New-Item -ItemType Directory -Path $staging -Force | Out-Null
-          Copy-Item Interface/dist/interface.exe $staging
-          @"
-          Mass Spectrometer $version — Windows x64
-
-          Run interface.exe. On first start, default abundances and spectrum data
-          are copied next to the exe when missing.
-
-          Windows may show SmartScreen for an unsigned app. Use More info → Run
-          anyway if you trust this build.
-
-          Source: ${{ github.server_url }}/${{ github.repository }}/releases/tag/${{ steps.version.outputs.tag }}
-          "@ | Set-Content -Path (Join-Path $staging "README.txt") -Encoding utf8
-          $zipName = "mass-spectrometer-$version-windows-x64.zip"
-          $zipPath = Join-Path $env:RUNNER_TEMP $zipName
-          Compress-Archive -Path (Join-Path $staging "*") -DestinationPath $zipPath -Force
-          "zip_path=$zipPath" >> $env:GITHUB_OUTPUT
-          "zip_name=$zipName" >> $env:GITHUB_OUTPUT
         id: pack
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="${{ steps.version.outputs.version }}"
+          platform="${{ matrix.platform_id }}"
+          if [ "${{ runner.os }}" = "Windows" ]; then
+            exe="Interface/dist/interface.exe"
+          else
+            exe="Interface/dist/interface"
+          fi
+          zip_name="mass-spectrometer-${version}-${platform}.zip"
+          zip_path="${RUNNER_TEMP}/${zip_name}"
+          source_url="${{ github.server_url }}/${{ github.repository }}/releases/tag/${{ steps.version.outputs.tag }}"
+          uv run python scripts/package_release_zip.py \
+            --version "$version" \
+            --platform "$platform" \
+            --executable "$exe" \
+            --out "$zip_path" \
+            --source-url "$source_url"
+          echo "zip_path=$zip_path" >> "$GITHUB_OUTPUT"
+          echo "zip_name=$zip_name" >> "$GITHUB_OUTPUT"
+          echo "exe_path=$exe" >> "$GITHUB_OUTPUT"
+
+      - name: Upload release assets
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ matrix.platform_id }}
+          path: |
+            ${{ steps.pack.outputs.zip_path }}
+            ${{ steps.pack.outputs.exe_path }}
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Resolve version tag
+        id: version
+        shell: bash
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            tag="${{ github.event.inputs.tag_name }}"
+          else
+            tag="${{ github.ref_name }}"
+          fi
+          version="${tag#v}"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Download build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          pattern: release-*
+          merge-multiple: true
+
+      - name: List release files
+        shell: bash
+        run: find release-assets -type f | sort
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
@@ -76,18 +126,20 @@ jobs:
           name: Mass Spectrometer ${{ steps.version.outputs.version }}
           generate_release_notes: true
           body: |
-            ## Windows x64
+            ## Downloads
 
-            Download **`${{ steps.pack.outputs.zip_name }}`** or **`interface.exe`** below.
+            | Platform | Archive |
+            |----------|---------|
+            | Windows x64 | `mass-spectrometer-${{ steps.version.outputs.version }}-windows-x64.zip` |
+            | Linux x64 | `mass-spectrometer-${{ steps.version.outputs.version }}-linux-x64.zip` |
+            | macOS arm64 | `mass-spectrometer-${{ steps.version.outputs.version }}-macos-arm64.zip` |
 
-            - Run `interface.exe`. Data files are created beside the exe on first run when needed.
-            - Requires Windows 10 or later (64-bit).
-            - Executable is **not code-signed**; SmartScreen may prompt once.
+            Run the app binary inside each zip. Data files are created beside the binary on first run when needed.
+
+            Builds are **not code-signed**. Windows SmartScreen or macOS Gatekeeper may prompt on first launch.
 
             Build from tag `${{ steps.version.outputs.tag }}` on commit ${{ github.sha }}.
-          files: |
-            ${{ steps.pack.outputs.zip_path }}
-            Interface/dist/interface.exe
+          files: release-assets/**
           draft: false
           prerelease: false
         env:

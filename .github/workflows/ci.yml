@@ -19,13 +19,20 @@ jobs:
       - name: Run tests
         run: uv run pytest
 
-  windows-exe-smoke:
-    runs-on: windows-latest
+  pyinstaller-smoke:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: windows-latest
+          - runner: ubuntu-latest
+          - runner: macos-latest
+    runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
         with:
           enable-cache: true
-      - uses: ./.github/actions/windows-exe-build
+      - uses: ./.github/actions/pyinstaller-build
         with:
           run-tests: "true"

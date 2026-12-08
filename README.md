@@ -27,7 +27,7 @@ uv run pytest
 
 Environment: `MASS_SPEC_LOG=DEBUG` for console logs; `MASS_SPEC_A11Y_HIGH_CONTRAST=1` for higher-contrast hints.
 
-## Windows `.exe`
+## Frozen desktop app
 
 ```bash
 uv sync --group build
@@ -35,9 +35,9 @@ cd Interface
 uv run python build_exe.py
 ```
 
-Ship `Interface/dist/interface.exe`. Details: [docs/packaging.md](docs/packaging.md).
+On Windows the output is `Interface/dist/interface.exe`. On Linux and macOS it is `Interface/dist/interface`. Details: [docs/packaging.md](docs/packaging.md).
 
-Official builds: push a tag `v0.5.0` (match `pyproject.toml` version) to create a [GitHub Release](https://docs.github.com/en/repositories/releasing-projects-on-github/managing-releases-in-a-repository) with the Windows exe and zip.
+Official builds: push a tag `v0.5.0` (match `pyproject.toml` version) to create a [GitHub Release](https://docs.github.com/en/repositories/releasing-projects-on-github/managing-releases-in-a-repository) with Windows, Linux, and macOS (arm64) zips and binaries.
 
 ## Layout
 
