@@ -1,0 +1,61 @@
+name: Build and smoke-test PyInstaller bundle
+description: pytest (optional), PyInstaller build, MASS_SPEC_SMOKE check
+
+inputs:
+  run-tests:
+    description: Run pytest before building
+    required: false
+    default: "true"
+
+runs:
+  using: composite
+  steps:
+    - name: Install dependencies
+      shell: bash
+      run: uv sync --group dev --group build
+
+    - name: Install Linux Tk libraries
+      if: runner.os == 'Linux'
+      shell: bash
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y libtk8.6 tcl8.6
+
+    - name: Verify tkinter import
+      shell: bash
+      run: uv run python -c "import tkinter"
+
+    - name: Run tests
+      if: inputs.run-tests == 'true'
+      shell: bash
+      run: uv run pytest
+
+    - name: Build executable
+      shell: bash
+      working-directory: Interface
+      run: uv run python build_exe.py
+
+    - name: Packaging smoke check
+      shell: bash
+      run: |
+        set -euo pipefail
+        if [ "${{ runner.os }}" = "Windows" ]; then
+          exe="Interface/dist/interface.exe"
+          run_name="interface.exe"
+        else
+          exe="Interface/dist/interface"
+          run_name="interface"
+          chmod +x "$exe"
+        fi
+        if [ ! -f "$exe" ]; then
+          echo "PyInstaller output missing: $exe" >&2
+          exit 1
+        fi
+        dir="$(mktemp -d)"
+        cp "$exe" "$dir/$run_name"
+        export MASS_SPEC_SMOKE=1
+        export MASS_SPEC_SMOKE_OUT="$dir/smoke.txt"
+        (cd "$dir" && "./$run_name")
+        cat "$dir/smoke.txt"
+        grep -q 'frozen=True' "$dir/smoke.txt"
+        grep -q 'abundances_exists=True' "$dir/smoke.txt"
