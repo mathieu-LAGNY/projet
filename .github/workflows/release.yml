@@ -81,7 +81,7 @@ jobs:
           echo "exe_path=$exe" >> "$GITHUB_OUTPUT"
 
       - name: Upload release assets
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: release-${{ matrix.platform_id }}
           path: |
